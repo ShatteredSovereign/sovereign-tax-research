@@ -39,6 +39,16 @@ npx str ui --port 4318
 - Ships with a curated everyday CPA seed corpus; firms load full annual IRC/CFR/state packs offline via `str import-pack --file pack.(json|xml)`.
 - Citation extraction covers standard federal IRC, Treasury Regulation, IRS Ruling/Procedure/Pub, Tax Court Memo, and Louisiana R.S./LDR patterns; uncommon state citation formats can be added to `src/corpus/normalize.ts` and `src/verifier/extract.ts`.
 
+## Part of Infinite Systems
+
+This repository is the MIT source for Sovereign Tax Research, a desktop-first tax research module with **BYOK AI**. You bring your own API key if you want model help. Citation search and verification still run from the local corpus.
+
+- [Desktop product page](https://infinitesystems.org/products/tax-research)
+- [Live interactive browser sandbox](https://infinitesystems.org/demo/tax-research) (no signup required)
+- [Full CPA workflow sandbox](https://infinitesystems.org/demo/cpa-workflow)
+- [Scale x Module pricing](https://infinitesystems.org/pricing)
+- [Companion open-source packages](https://infinitesystems.org/open-source)
+
 ## License
 
 MIT. Copyright (c) 2026 Tyler Tolbert / Infinite Systems LLC.

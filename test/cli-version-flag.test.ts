@@ -2,7 +2,9 @@
  * Regression tests for str --version / -V / -v and --help / -h flags.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { runCli } from '../src/cli/main.ts';
 
@@ -34,6 +36,38 @@ describe('str CLI version & help flags', () => {
       const res = await capture(argv);
       assert.equal(res.code, 0);
       assert.ok(res.stdout.startsWith('sovereign-tax-research (str)'));
+    }
+  });
+});
+
+describe('str feedback command', () => {
+  it('prints repository, issue, and star links as JSON like sovereign-eforms and is listed in --help', async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const io = { stdout: (t: string) => out.push(t), stderr: (t: string) => err.push(t) };
+    assert.equal(await runCli(['feedback'], io), 0);
+    assert.deepEqual(JSON.parse(out.join('')), {
+      repository: 'https://github.com/ShatteredSovereign/sovereign-tax-research',
+      issues: 'https://github.com/ShatteredSovereign/sovereign-tax-research/issues/new/choose',
+      star: 'https://github.com/ShatteredSovereign/sovereign-tax-research',
+    });
+    assert.equal(err.length, 0);
+    out.length = 0;
+    assert.equal(await runCli(['feedback', '--json'], io), 0);
+    assert.equal((JSON.parse(out.join('')) as { star: string }).star, 'https://github.com/ShatteredSovereign/sovereign-tax-research');
+    out.length = 0;
+    assert.equal(await runCli(['--help'], io), 0);
+    assert.ok(out.join('').split('\n').includes('  str feedback'));
+  });
+
+  it('does not create a data directory as a side effect', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'str-feedback-'));
+    try {
+      const out: string[] = [];
+      assert.equal(await runCli(['feedback', '--data-dir', join(dir, 'never')], { stdout: (t) => out.push(t), stderr: () => undefined }), 0);
+      assert.equal(existsSync(join(dir, 'never')), false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

@@ -27,6 +27,13 @@ export interface CliIo {
   readonly fetchImpl?: FetchLike;
 }
 
+/** Non-intrusive feedback links, matching the sovereign-eforms `feedback` command shape. */
+const FEEDBACK_LINKS = {
+  repository: 'https://github.com/ShatteredSovereign/sovereign-tax-research',
+  issues: 'https://github.com/ShatteredSovereign/sovereign-tax-research/issues/new/choose',
+  star: 'https://github.com/ShatteredSovereign/sovereign-tax-research',
+} as const;
+
 const HELP_TEXT = `sovereign-tax-research (str) v${CLI_VERSION}
 Offline primary-authority tax research, deterministic citation verification, client bookmarks, and partner playbooks.
 
@@ -43,6 +50,7 @@ Commands:
   str playbook publish|supersede|reply|assign-client|resolve|alerts|list ...
   str ui [--port 4318] [--data-dir DIR]
   str check-update
+  str feedback
   str --version | -V | -v
 ${SUPPORT_INFO_HELP}
 ${BILLING_HELP}
@@ -90,6 +98,10 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   }
   if (cmd === undefined || isHelpRequest(cmd, args.flags)) {
     io.stdout(HELP_TEXT);
+    return 0;
+  }
+  if (cmd === 'feedback') {
+    io.stdout(`${JSON.stringify(FEEDBACK_LINKS, null, 2)}\n`);
     return 0;
   }
   if (cmd === 'check-update') {

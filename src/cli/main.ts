@@ -1,15 +1,21 @@
 /**
  * Main CLI router for sovereign-tax-research (str).
  */
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findPackageFacts } from '../support/package-facts.ts';
 import { parseArgs } from './args.ts';
 import { CHECK_UPDATE_FAILED, CHECK_UPDATE_OK, checkNpmUpdate, type FetchLike } from './check-update.ts';
 import { dispatchCommand } from './commands.ts';
 import { buildAgeHintLine } from './update-notice.ts';
 import { isSupportInfoRequest, renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
 
-export const CLI_VERSION = '0.1.0';
+export const CLI_VERSION = findPackageFacts(dirname(fileURLToPath(import.meta.url))).version;
 export const CLI_RELEASE_DATE = '2026-12-26';
 export const CLI_PACKAGE_NAME = 'sovereign-tax-research';
+
+const VERSION_TOKENS: ReadonlySet<string> = new Set(['version', '--version', '-V', '-v']);
+const HELP_TOKENS: ReadonlySet<string> = new Set(['', 'help', '--help', '-h']);
 
 /** Injectable CLI I/O streams and environment hooks. */
 export interface CliIo {
@@ -37,6 +43,7 @@ Commands:
   str playbook publish|supersede|reply|assign-client|resolve|alerts|list ...
   str ui [--port 4318] [--data-dir DIR]
   str check-update
+  str --version | -V | -v
 ${SUPPORT_INFO_HELP}
 `;
 
@@ -58,8 +65,12 @@ function isFailedVerification(cmd: string, result: unknown): boolean {
   return (result as { verified?: boolean }).verified === false;
 }
 
-function isHelpRequest(cmd: string | undefined, flags: ReadonlyMap<string, string>): boolean {
-  return cmd === '' || cmd === 'help' || flags.has('help');
+function isVersionRequest(cmd: string | undefined, flags: ReadonlyMap<string, string>): boolean {
+  return (cmd !== undefined && VERSION_TOKENS.has(cmd)) || flags.has('version');
+}
+
+function isHelpRequest(cmd: string, flags: ReadonlyMap<string, string>): boolean {
+  return HELP_TOKENS.has(cmd) || flags.has('help');
 }
 
 /** Run the CLI and return a process exit code. */
@@ -71,12 +82,12 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   }
   const args = parseArgs(argv);
   const cmd = args.positionals[0];
-  if (cmd === undefined || isHelpRequest(cmd, args.flags)) {
-    io.stdout(HELP_TEXT);
+  if (isVersionRequest(cmd, args.flags)) {
+    io.stdout(`${CLI_VERSION}\n`);
     return 0;
   }
-  if (cmd === 'version' || args.flags.has('version')) {
-    io.stdout(`${CLI_VERSION}\n`);
+  if (cmd === undefined || isHelpRequest(cmd, args.flags)) {
+    io.stdout(HELP_TEXT);
     return 0;
   }
   if (cmd === 'check-update') {

@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -11,6 +11,7 @@ import {
   verifyLicenseEntitlement,
   type VersionEntitlement,
 } from '../src/support/licensing.ts';
+import { removeTempDir } from './temp-dir.ts';
 import {
   buildSupportMailto,
   describeOsPlatform,
@@ -284,19 +285,29 @@ describe('support info: zero-PII output', () => {
 
   it('reads license files with size bounds and ignores missing files', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sov-support-'));
-    const f = join(dir, 'license.txt');
-    writeFileSync(f, `  ${makeKey(LEGACY)}\n`);
-    assert.equal(readLicenseKeyFile(f), makeKey(LEGACY));
-    assert.equal(readLicenseKeyFile(join(dir, 'missing.txt')), undefined);
-    const big = join(dir, 'big.txt');
-    writeFileSync(big, 'x'.repeat(9000));
-    assert.equal(readLicenseKeyFile(big), undefined);
-    assert.equal(readLicenseKeyFile(dir), undefined);
+    try {
+      const f = join(dir, 'license.txt');
+      writeFileSync(f, `  ${makeKey(LEGACY)}\n`);
+      assert.equal(readLicenseKeyFile(f), makeKey(LEGACY));
+      assert.equal(readLicenseKeyFile(join(dir, 'missing.txt')), undefined);
+      const big = join(dir, 'big.txt');
+      writeFileSync(big, 'x'.repeat(9000));
+      assert.equal(readLicenseKeyFile(big), undefined);
+      assert.equal(readLicenseKeyFile(dir), undefined);
+    } finally {
+      removeTempDir(dir);
+    }
   });
+});
+
+const supportTempDirs: string[] = [];
+after(() => {
+  for (const dir of supportTempDirs) removeTempDir(dir);
 });
 
 function fakeRoot(pkg: string | null): string {
   const dir = mkdtempSync(join(tmpdir(), 'sov-support-root-'));
+  supportTempDirs.push(dir);
   if (pkg !== null) writeFileSync(join(dir, 'package.json'), pkg);
   return dir;
 }
@@ -402,19 +413,23 @@ describe('support info: CLI and UI', () => {
 
   it('CLI --license-file with --public-key-file applies a verified license and never prints paths', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sov-support-cli-'));
-    const f = join(dir, 'k.txt');
-    const pub = join(dir, 'pub.txt');
-    writeFileSync(f, makeKey({ ...LEGACY, tier: 'core' }));
-    writeFileSync(pub, PUBLIC_RAW);
-    const out = renderSupportInfoCommand(['--license-file', f, '--public-key-file', pub, '--json'], { taxPackVersion: 'n/a' });
-    assert.equal((JSON.parse(out) as { entitlementTier: string }).entitlementTier, 'core');
-    assert.equal(out.includes(dir), false);
-    const noPub = renderSupportInfoCommand(['--license-file', f], { taxPackVersion: 'n/a' });
-    assert.match(noPub, /licenseType: community/);
-    const dangling = renderSupportInfoCommand(['--license-file'], { taxPackVersion: 'n/a' });
-    assert.match(dangling, /licenseType: community/);
-    const missing = renderSupportInfoCommand(['--license-file', join(dir, 'nope'), '--public-key-file', pub], { taxPackVersion: 'n/a' });
-    assert.match(missing, /licenseType: community/);
+    try {
+      const f = join(dir, 'k.txt');
+      const pub = join(dir, 'pub.txt');
+      writeFileSync(f, makeKey({ ...LEGACY, tier: 'core' }));
+      writeFileSync(pub, PUBLIC_RAW);
+      const out = renderSupportInfoCommand(['--license-file', f, '--public-key-file', pub, '--json'], { taxPackVersion: 'n/a' });
+      assert.equal((JSON.parse(out) as { entitlementTier: string }).entitlementTier, 'core');
+      assert.equal(out.includes(dir), false);
+      const noPub = renderSupportInfoCommand(['--license-file', f], { taxPackVersion: 'n/a' });
+      assert.match(noPub, /licenseType: community/);
+      const dangling = renderSupportInfoCommand(['--license-file'], { taxPackVersion: 'n/a' });
+      assert.match(dangling, /licenseType: community/);
+      const missing = renderSupportInfoCommand(['--license-file', join(dir, 'nope'), '--public-key-file', pub], { taxPackVersion: 'n/a' });
+      assert.match(missing, /licenseType: community/);
+    } finally {
+      removeTempDir(dir);
+    }
   });
 
   it('UI panel has Copy button and mailto link, escapes content, and injects before </body>', () => {

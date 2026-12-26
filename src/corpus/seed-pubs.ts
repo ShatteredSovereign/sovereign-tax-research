@@ -1,5 +1,5 @@
 /**
- * IRS Publication reference summaries. CPA REVIEW ITEM — not the publications themselves.
+ * IRS Publication reference summaries. Non-binding administrative guidance. CPA REVIEW ITEM.
  */
 import { POST_PUB_535_YEARS, seedBody } from './seed-expand.ts';
 import type { SeedTemplate } from './seed-expand.ts';

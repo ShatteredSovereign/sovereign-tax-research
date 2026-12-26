@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { sha256Hex } from '../src/core/index.ts';
 import { CorpusStore, buildCorpusPack, parseEcfrTitle26, parseUslmTitle26 } from '../src/corpus/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
@@ -43,22 +44,26 @@ describe('offline OLRC USLM and eCFR pack builder', () => {
       assert.ok('packSha256' in manifest);
       assert.equal(manifest.packSha256, sha256Hex(ndjson));
       const store = new CorpusStore(dir, false);
-      const report = store.importPackFile(out);
-      assert.equal(report.imported, 3);
-      const rec = store.findByCitation('IRC §179', 2026);
-      assert.ok(rec !== null);
-      assert.equal(rec.contentKind, 'official_text');
+      try {
+        const report = store.importPackFile(out);
+        assert.equal(report.imported, 3);
+        const rec = store.findByCitation('IRC §179', 2026);
+        assert.ok(rec !== null);
+        assert.equal(rec.contentKind, 'official_text');
 
-      const bundleOut = join(dir, 'bundle.ndjson');
-      const bMan = buildCorpusPack({
-        source: 'bundle',
-        filePath: join(FIX, 'bundle-sample.json'),
-        outPath: bundleOut,
-        taxYear: 2026,
-      });
-      assert.equal(bMan.recordCount, 2);
+        const bundleOut = join(dir, 'bundle.ndjson');
+        const bMan = buildCorpusPack({
+          source: 'bundle',
+          filePath: join(FIX, 'bundle-sample.json'),
+          outPath: bundleOut,
+          taxYear: 2026,
+        });
+        assert.equal(bMan.recordCount, 2);
+      } finally {
+        store.close();
+      }
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 

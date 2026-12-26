@@ -39,7 +39,8 @@ const SEARCH_AND_VERIFY_JS = `
     if (!target) return;
     target.innerHTML = data.results.map(function (r) {
       var a = r.authority;
-      return '<div class="item"><div><span class="pill">' + a.normalizedCitation + '</span><span class="pill">TY ' + a.taxYear + '</span><strong>' + a.title + '</strong></div><p>' + a.body + '</p><div class="mono">SHA-256: ' + a.sha256.slice(0, 16) + '... | Form Lines: ' + (a.formLines.join(', ') || 'none') + '</div></div>';
+      var binding = a.bindingLabel ? '<span class="pill">' + a.bindingLabel + '</span>' : '';
+      return '<div class="item"><div><span class="pill">' + a.normalizedCitation + '</span><span class="pill">TY ' + a.taxYear + '</span>' + binding + '<strong>' + a.title + '</strong></div><p>' + a.body + '</p><div class="mono">SHA-256: ' + a.sha256.slice(0, 16) + '... | Form Lines: ' + (a.formLines.join(', ') || 'none') + '</div></div>';
     }).join('') || '<div class="mono">No matching primary authorities.</div>';
   }
   var searchBtn = document.getElementById('search-btn');
@@ -57,7 +58,8 @@ const SEARCH_AND_VERIFY_JS = `
       var badge = data.verified ? '<span class="pill pill-ok">VERIFIED</span>' : '<span class="pill pill-warn">FAIL-CLOSED: ' + data.reason + '</span>';
       verifyOut.innerHTML = badge + data.findings.map(function (f) {
         var cls = f.status === 'verified' ? 'pill-ok' : 'pill-warn';
-        return '<div class="item"><span class="pill ' + cls + '">' + f.status + '</span><strong>' + f.normalized + '</strong> — ' + f.message + '</div>';
+        var note = f.label ? ' [' + f.label + ']' : '';
+        return '<div class="item"><span class="pill ' + cls + '">' + f.status + '</span><strong>' + f.normalized + '</strong> — ' + f.message + note + '</div>';
       }).join('');
     });
   }

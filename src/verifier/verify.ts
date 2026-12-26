@@ -4,6 +4,7 @@
  */
 import { assertTaxYear } from '../core/index.ts';
 import type { AuthorityRecord, CorpusStore } from '../corpus/index.ts';
+import { IRS_PUB_NON_BINDING_LABEL } from '../corpus/types.ts';
 import { appliesToTaxYear, snapshotWarning } from '../corpus/temporal.ts';
 import { isCitatorWarning, isFailClosedCitator } from '../corpus/types.ts';
 import { extractCitations } from './extract.ts';
@@ -11,6 +12,13 @@ import type { CitationFinding, ExtractedCitation, MemoVerificationResult } from 
 
 function recField<T>(rec: AuthorityRecord | null, pick: (r: AuthorityRecord) => T): T | null {
   return rec === null ? null : pick(rec);
+}
+
+function findingLabel(rec: AuthorityRecord | null): string | null {
+  if (rec === null) return null;
+  if (rec.contentKind === 'metadata_only') return 'Reference index only; full text not in corpus.';
+  if (rec.kind === 'irs_pub') return IRS_PUB_NON_BINDING_LABEL;
+  return rec.bindingLabel;
 }
 
 function findingBase(cite: ExtractedCitation, rec: AuthorityRecord | null, years: readonly number[]): Omit<CitationFinding, 'status' | 'message'> {
@@ -25,9 +33,7 @@ function findingBase(cite: ExtractedCitation, rec: AuthorityRecord | null, years
     supersededBy: recField(rec, (r) => r.supersededBy),
     citatorNotes: recField(rec, (r) => r.citatorNotes),
     snapshotWarning: null,
-    label: rec !== null && rec.contentKind === 'metadata_only'
-      ? 'Reference index only; full text not in corpus.'
-      : null,
+    label: findingLabel(rec),
   };
 }
 

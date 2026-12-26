@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -21,6 +21,7 @@ import { streamNdjsonPack, streamXmlPack } from '../src/corpus/stream-import.ts'
 import { extractXmlBlocks, readXmlAttr } from '../src/corpus/xml-blocks.ts';
 import { CorpusStore } from '../src/corpus/store.ts';
 import { verifyMemoCitations } from '../src/verifier/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('P0 branch coverage for importer, stream, pack-builder, and helpers', () => {
   it('covers citation normalizer reporter, publication, and bulletin branches', () => {
@@ -63,7 +64,7 @@ describe('P0 branch coverage for importer, stream, pack-builder, and helpers', (
       writeFileSync(jsonPath, JSON.stringify([rec]));
       assert.equal(loadCorpusPackFile(jsonPath).format, 'json');
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
@@ -128,7 +129,7 @@ describe('P0 branch coverage for importer, stream, pack-builder, and helpers', (
       writeFileSync(join(dir, 'corpus-index.json'), JSON.stringify({ version: 2, corpusDigest: 'x', checksum: 'y', snapshot: { avgLen: 1, df: [], docs: [] } }));
       assert.equal(loadIndexCache(dir, []), null);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 

@@ -10,12 +10,14 @@ import {
   writeJsonAtomic,
 } from '../core/index.ts';
 import { Bm25Index, findAuthoritiesForFormLine } from './bm25.ts';
+import { withBindingMetadata } from './types.ts';
 import {
   isDirectoryPack,
   isLegacyCorpusVersion,
   loadCorpusPackFile,
   loadDirectoryPack,
   loadIndexCache,
+  mergeMissingSeedRecords,
   migratePersistedAuthority,
   openSqliteIndex,
   parseCorpusPackJson,
@@ -48,7 +50,7 @@ export class CorpusStore {
   private index: Bm25Index | null = null;
   private readonly filePath: string | null;
   private readonly dataDir: string | null;
-  private readonly sqlite: SqliteCorpusIndex | null;
+  private sqlite: SqliteCorpusIndex | null;
 
   constructor(dataDir?: string, includeSeed = true) {
     if (dataDir !== undefined) {
@@ -56,7 +58,12 @@ export class CorpusStore {
       this.dataDir = safeDir;
       this.filePath = assertInsideRoot(safeDir, CORPUS_FILE);
       this.sqlite = openSqliteIndex(assertInsideRoot(safeDir, SQLITE_FILE));
-      this.loadPersisted(includeSeed);
+      try {
+        this.loadPersisted(includeSeed);
+      } catch (err) {
+        this.close();
+        throw err;
+      }
     } else {
       this.filePath = null;
       this.dataDir = null;
@@ -65,11 +72,18 @@ export class CorpusStore {
     }
   }
 
+  /** Close the SQLite handle so Windows can delete the data directory. */
+  close(): void {
+    if (this.sqlite === null) return;
+    this.sqlite.close();
+    this.sqlite = null;
+  }
+
   private loadSqliteRecords(): boolean {
     if (this.sqlite === null) return false;
     const loaded = this.sqlite.loadAll();
     if (loaded.length === 0) return false;
-    for (const rec of loaded) this.records.set(rec.id, rec);
+    for (const rec of loaded) this.records.set(rec.id, withBindingMetadata(rec));
     return true;
   }
 
@@ -97,12 +111,14 @@ export class CorpusStore {
     const raw = readBoundedUtf8(path, DEFAULT_IMPORT_LIMITS.maxFileBytes);
     const parsed = parseJsonSafe(raw) as { version?: unknown; authorities?: unknown };
     const list = Array.isArray(parsed.authorities) ? parsed.authorities : [];
-    const loaded = isLegacyCorpusVersion(parsed.version)
+    const legacy = isLegacyCorpusVersion(parsed.version);
+    const loaded = legacy
       ? list.map((item, idx) => migratePersistedAuthority(item, idx, DEFAULT_IMPORT_LIMITS.maxBodyLen))
       : parseCorpusPackJson(JSON.stringify(list));
-    for (const rec of loaded) this.records.set(rec.id, rec);
+    const merged = legacy ? mergeMissingSeedRecords(loaded, DEFAULT_IMPORT_LIMITS.maxBodyLen) : loaded;
+    for (const rec of merged) this.records.set(rec.id, withBindingMetadata(rec));
     this.index = null;
-    if (this.dataDir !== null && isLegacyCorpusVersion(parsed.version)) {
+    if (this.dataDir !== null && legacy) {
       renameSync(path, assertInsideRoot(this.dataDir, 'corpus.v1.json.bak'));
     }
   }

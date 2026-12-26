@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../src/ui/billing-panel.ts';
 import { runCli } from '../src/cli/main.ts';
 import { renderDashboardHtml } from '../src/ui/render.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 const pair = generateKeyPairSync('ed25519');
 const PUBLIC_RAW = String(pair.publicKey.export({ format: 'jwk' }).x);
@@ -170,7 +171,7 @@ describe('billing-cli: strictly offline CLI command', () => {
       assert.ok(fromParsedPlain.includes('--- Sovereign License & Billing'));
     } finally {
       globalThis.fetch = origFetch;
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 });

@@ -55,23 +55,30 @@ function rowToRecord(row: Record<string, unknown>): AuthorityRecord {
 export class SqliteCorpusIndex {
   private readonly db: SqliteDb;
 
+  private closed = false;
+
   constructor(path: string) {
     const mod = loadSqlite();
     if (mod === null) throw new Error('node:sqlite is unavailable');
     this.db = new mod.DatabaseSync(path);
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS authorities (
-        id TEXT PRIMARY KEY,
-        normalized_citation TEXT NOT NULL,
-        base_citation TEXT NOT NULL,
-        record_json TEXT NOT NULL
-      );
-      CREATE VIRTUAL TABLE IF NOT EXISTS authorities_fts USING fts5(
-        id, citation, normalized_citation, title, body, form_lines
-      );
-    `);
-    this.db.prepare('INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)').run('schema_version', '2');
+    try {
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS authorities (
+          id TEXT PRIMARY KEY,
+          normalized_citation TEXT NOT NULL,
+          base_citation TEXT NOT NULL,
+          record_json TEXT NOT NULL
+        );
+        CREATE VIRTUAL TABLE IF NOT EXISTS authorities_fts USING fts5(
+          id, citation, normalized_citation, title, body, form_lines
+        );
+      `);
+      this.db.prepare('INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)').run('schema_version', '2');
+    } catch (err) {
+      this.close();
+      throw err;
+    }
   }
 
   /** Replace all stored authorities and rebuild FTS. */
@@ -103,8 +110,10 @@ export class SqliteCorpusIndex {
     return scored.slice(0, opts.limit ?? DEFAULT_LIMIT);
   }
 
-  /** Close the database handle. */
+  /** Close the database handle. Safe to call more than once. */
   close(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.db.close();
   }
 }

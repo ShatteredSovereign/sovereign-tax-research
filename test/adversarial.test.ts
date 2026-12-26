@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -15,6 +15,7 @@ import {
 } from '../src/core/index.ts';
 import { CorpusStore, parseCorpusPackJson, parseCorpusPackXml, resolveImportLimits, streamNdjsonPack } from '../src/corpus/index.ts';
 import { extractCitations, verifyMemoCitations } from '../src/verifier/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('red-team & Failure-Mode Registry adversarial invariants', () => {
   it('strips invisible Unicode and bidi overrides before citation verification (FM-012)', () => {
@@ -53,7 +54,7 @@ describe('red-team & Failure-Mode Registry adversarial invariants', () => {
       assert.throws(() => readBoundedUtf8(linkFile), /symlink/);
       assert.throws(() => readBoundedUtf8(realFile, 2), /exceeds max size/);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
@@ -77,6 +78,7 @@ describe('red-team & Failure-Mode Registry adversarial invariants', () => {
 
   it('rejects prototype-pollution keys, traversal, and oversize streaming inputs (FM-008, FM-014, FM-029)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-adv2-'));
+    let store: CorpusStore | undefined;
     try {
       const nd = join(dir, 'poison.ndjson');
       writeFileSync(nd, '{"__proto__":{"polluted":true},"kind":"irc_section"}\n');
@@ -86,12 +88,14 @@ describe('red-team & Failure-Mode Registry adversarial invariants', () => {
         kind: 'irc_section', citation: 'IRC §61', jurisdiction: 'US', taxYear: 2026,
         effectiveFrom: '2026-01-01', effectiveTo: null, title: 'Gross income', body: 'Gross income includes all income from whatever source derived.',
       })}\n`);
-      const store = new CorpusStore(dir, false);
-      assert.equal(store.importPackFile(join(dir, 'ok.ndjson')).imported, 1);
-      assert.throws(() => store.importPackFile(outside), /ENOENT|no such file|FS_SECURITY|IMPORT_FAILED/);
+      const opened = new CorpusStore(dir, false);
+      store = opened;
+      assert.equal(opened.importPackFile(join(dir, 'ok.ndjson')).imported, 1);
+      assert.throws(() => opened.importPackFile(outside), /ENOENT|no such file|FS_SECURITY|IMPORT_FAILED/);
       assert.throws(() => resolveImportLimits({ maxLineBytes: 0 }), /positive integer/);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      store?.close();
+      removeTempDir(dir);
     }
   });
 });

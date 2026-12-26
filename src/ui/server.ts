@@ -115,8 +115,13 @@ function handleApiGet(url: URL, res: ServerResponse, stores: ServerStores): bool
   return true;
 }
 
+function closeOwnedCorpus(ownsCorpus: boolean, corpus: CorpusStore): void {
+  if (ownsCorpus) corpus.close();
+}
+
 /** Start the loopback-only (127.0.0.1) Sovereign Tax Research Web UI server. */
 export function startTaxResearchServer(opts: TaxResearchServerOptions = {}): Promise<StartedServer> {
+  const ownsCorpus = opts.corpus === undefined;
   const stores: ServerStores = {
     corpus: opts.corpus ?? new CorpusStore(opts.dataDir),
     bookmarks: opts.bookmarks ?? new BookmarkStore(opts.dataDir),
@@ -125,8 +130,12 @@ export function startTaxResearchServer(opts: TaxResearchServerOptions = {}): Pro
   const server = createServer((req, res) => {
     void dispatchRequest(req, res, stores);
   });
+  server.on('close', () => { closeOwnedCorpus(ownsCorpus, stores.corpus); });
   return new Promise((resolveStart, rejectStart) => {
-    server.once('error', rejectStart);
+    server.once('error', (err) => {
+      closeOwnedCorpus(ownsCorpus, stores.corpus);
+      rejectStart(err);
+    });
     server.listen(opts.port ?? 0, '127.0.0.1', () => {
       const addr = server.address() as AddressInfo;
       resolveStart({ server, port: addr.port, url: `http://127.0.0.1:${addr.port}` });

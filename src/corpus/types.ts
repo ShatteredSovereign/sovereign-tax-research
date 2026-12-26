@@ -128,6 +128,8 @@ export interface AuthorityRecord {
   readonly effectiveFromTaxYear: number | null;
   readonly effectiveToTaxYear: number | null;
   readonly snapshotDate: string | null;
+  readonly bindingClass: 'binding' | 'non_binding';
+  readonly bindingLabel: string | null;
 }
 
 /** Search filter options for BM25 corpus queries. */
@@ -194,4 +196,38 @@ export function isCitatorWarning(status: CitatorStatus): boolean {
 /** Validate a citator status string against the allowed set. */
 export function isCitatorStatus(value: string): value is CitatorStatus {
   return CITATOR_STATUSES.has(value as CitatorStatus);
+}
+
+/** Whether a cited authority is binding law or non-binding guidance. */
+export type AuthorityBindingClass = 'binding' | 'non_binding';
+
+/** Display label for IRS Publications. */
+export const IRS_PUB_NON_BINDING_LABEL = 'Non-binding administrative guidance';
+
+/** Display label for IRC sections and Treasury Regulations. */
+export const BINDING_AUTHORITY_LABEL = 'Binding primary authority';
+
+const BINDING_KINDS: ReadonlySet<AuthorityKind> = new Set(['irc_section', 'treasury_reg', 'state_statute']);
+
+/** Classify an authority kind as binding law or non-binding guidance. */
+export function authorityBindingClass(kind: AuthorityKind): AuthorityBindingClass {
+  return BINDING_KINDS.has(kind) ? 'binding' : 'non_binding';
+}
+
+/** Human-readable binding label for IRC, Treasury Regulations, and IRS Publications. */
+export function authorityBindingLabel(kind: AuthorityKind): string | null {
+  if (kind === 'irs_pub') return IRS_PUB_NON_BINDING_LABEL;
+  if (kind === 'irc_section' || kind === 'treasury_reg') return BINDING_AUTHORITY_LABEL;
+  return null;
+}
+
+/** Attach derived binding metadata without changing the stored content hash. */
+export function withBindingMetadata<T extends { readonly kind: AuthorityKind }>(
+  rec: T,
+): T & { readonly bindingClass: AuthorityBindingClass; readonly bindingLabel: string | null } {
+  return {
+    ...rec,
+    bindingClass: authorityBindingClass(rec.kind),
+    bindingLabel: authorityBindingLabel(rec.kind),
+  };
 }

@@ -82,7 +82,27 @@ export function migratePersistedAuthority(item: unknown, idx: number, maxBodyLen
     const replacement = replacementFor(id);
     if (replacement !== null) return buildAuthorityRecord(replacement, maxBodyLen);
   }
-  return parseJsonAuthority(item, idx, maxBodyLen);
+  return preserveStoredSha256(parseJsonAuthority(item, idx, maxBodyLen), obj);
+}
+
+function preserveStoredSha256(rec: AuthorityRecord, obj: Record<string, unknown>): AuthorityRecord {
+  const stored = obj['sha256'];
+  if (typeof stored !== 'string' || !/^[0-9a-f]{64}$/.test(stored)) return rec;
+  return { ...rec, sha256: stored };
+}
+
+/** Add built-in seed records whose ids are absent, leaving existing records untouched. */
+export function mergeMissingSeedRecords(
+  existing: readonly AuthorityRecord[],
+  maxBodyLen: number,
+): AuthorityRecord[] {
+  const byId = new Map<string, AuthorityRecord>();
+  for (const rec of existing) byId.set(rec.id, rec);
+  for (const item of SEED_AUTHORITIES) {
+    const rec = buildAuthorityRecord(item, maxBodyLen);
+    if (!byId.has(rec.id)) byId.set(rec.id, rec);
+  }
+  return Array.from(byId.values());
 }
 
 /** True when a persisted payload is the pre-temporal version 1 format. */

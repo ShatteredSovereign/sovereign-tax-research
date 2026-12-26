@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { BookmarkStore } from '../src/bookmarks/index.ts';
 import { CorpusStore } from '../src/corpus/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('client-pinned bookmarks, next-year carryforward law-change alerts, and §6694 workpapers', () => {
   it('carries forward permanent bookmarks and flags SHA-256 law changes and missing authorities', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-bm-'));
+    const corpus = new CorpusStore(dir, true);
     try {
-      const corpus = new CorpusStore(dir, true);
       // Add 2025 versions of IRC §179 (changed in 2026), IRC §162 (same text/hash), and IRC §999 (missing in 2026)
       const s162_2026 = corpus.findByCitation('IRC §162', 2026)!;
       corpus.upsert({
@@ -95,7 +96,8 @@ describe('client-pinned bookmarks, next-year carryforward law-change alerts, and
       assert.equal(reloaded.list({ clientId: 'gulf-shrimp', taxYear: 2026 }).length, 2);
       assert.throws(() => reloaded.carryforward(2026, 2025, corpus), /must be greater/);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      corpus.close();
+      removeTempDir(dir);
     }
   });
 });

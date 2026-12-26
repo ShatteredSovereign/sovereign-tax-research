@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { CorpusStore, resolveImportLimits, streamNdjsonPack, streamXmlPack } from '../src/corpus/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 function sampleRecord(id: string, citation: string): Record<string, unknown> {
   return {
@@ -15,10 +16,12 @@ function sampleRecord(id: string, citation: string): Record<string, unknown> {
 describe('streaming NDJSON/XML pack importer', () => {
   it('imports NDJSON and XML packs through the store and persists them', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-stream-'));
+    let store: CorpusStore | undefined;
+    let reloaded: CorpusStore | undefined;
     try {
       const nd = join(dir, 'pack.ndjson');
       writeFileSync(nd, `${JSON.stringify(sampleRecord('us-irc-61-2026', 'IRC §61'))}\n${JSON.stringify(sampleRecord('us-irc-67-2026', 'IRC §67'))}\n`);
-      const store = new CorpusStore(dir, false);
+      store = new CorpusStore(dir, false);
       const r1 = store.importPackFile(nd);
       assert.equal(r1.format, 'ndjson');
       assert.equal(r1.imported, 2);
@@ -35,11 +38,13 @@ describe('streaming NDJSON/XML pack importer', () => {
       const r2 = store.importPackFile(xml);
       assert.equal(r2.format, 'xml');
       assert.equal(r2.imported, 1);
-      const reloaded = new CorpusStore(dir, false);
+      reloaded = new CorpusStore(dir, false);
       assert.ok(reloaded.findByCitation('IRC §61', 2026) !== null);
       assert.ok(reloaded.findByCitation('IRC §68', 2026) !== null);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      store?.close();
+      reloaded?.close();
+      removeTempDir(dir);
     }
   });
 
@@ -58,23 +63,25 @@ describe('streaming NDJSON/XML pack importer', () => {
       assert.throws(() => resolveImportLimits({ maxFileBytes: Number.POSITIVE_INFINITY }), /finite/);
       assert.throws(() => resolveImportLimits({ maxBodyLen: -1 }), /positive integer/);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
   it('is idempotent across a double import of the same NDJSON pack', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-stream-idemp-'));
+    let store: CorpusStore | undefined;
     try {
       const nd = join(dir, 'pack.jsonl');
       writeFileSync(nd, `${JSON.stringify(sampleRecord('us-irc-61-2026', 'IRC §61'))}\n`);
-      const store = new CorpusStore(dir, false);
+      store = new CorpusStore(dir, false);
       const first = store.importPackFile(nd);
       const second = store.importPackFile(nd);
       assert.equal(first.imported, 1);
       assert.equal(second.updated, 1);
       assert.equal(store.listAll().length, 1);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      store?.close();
+      removeTempDir(dir);
     }
   });
 });

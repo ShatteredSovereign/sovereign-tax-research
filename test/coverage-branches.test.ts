@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -12,6 +12,7 @@ import { assertInSet, assertNonEmptyText, assertPositiveInt, assertTaxYear, cano
 import { CorpusStore, parseCorpusPackJson, parseCorpusPackXml } from '../src/corpus/index.ts';
 import { PositionStore } from '../src/positions/index.ts';
 import { renderDashboardHtml } from '../src/ui/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('branch coverage for CLI, importer, validation, and UI rendering', () => {
   it('covers CLI arg parsing, check-update edge statuses, and update-notice edge cases', async () => {
@@ -85,7 +86,7 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
       writeFileSync(memoFile, 'Relying on IRC §179 for 2026.');
       assert.equal((await run(['verify-memo', '--file', memoFile, '--year', '2026', '--data-dir', dir])).code, 0);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
@@ -170,7 +171,7 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
         '--title', 'T2', '--stance', 'S2', '--by', 'pa', '--data-dir', dir,
       ])).code, 0);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
 
     const corpus = new CorpusStore(undefined, true);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,15 +7,19 @@ import { describe, it } from 'node:test';
 import { BookmarkStore } from '../src/bookmarks/index.ts';
 import {
   CorpusStore,
+  IRS_PUB_NON_BINDING_LABEL,
   SEED_AUTHORITIES,
+  buildAuthorityRecord,
   buildCorpusPack,
   formatUsdFromCents,
   setSqliteDisabledForTests,
   TY2025_STANDARD_DEDUCTION_CENTS,
   TY2026_STANDARD_DEDUCTION_CENTS,
 } from '../src/corpus/index.ts';
-import { LEGACY_COHAN_SHA256, LEGACY_REV_PROC_2024_40_SHA256 } from '../src/corpus/corpus-migrate.ts';
+import { LEGACY_COHAN_SHA256, LEGACY_REV_PROC_2024_40_SHA256, legacyRecordSha256 } from '../src/corpus/corpus-migrate.ts';
+import { renderDashboardHtml } from '../src/ui/index.ts';
 import { verifyMemoCitations } from '../src/verifier/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
@@ -100,6 +104,7 @@ describe('Spec B temporal scope, licensing, packs, sqlite, and truth-pack figure
 
   it('migrates unmodified v1 Cohan and Rev. Proc. 2024-40 records and keeps user edits', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-mig-'));
+    let store: CorpusStore | undefined;
     try {
       const v1 = {
         version: 1,
@@ -130,19 +135,82 @@ describe('Spec B temporal scope, licensing, packs, sqlite, and truth-pack figure
         ],
       };
       writeFileSync(join(dir, 'corpus.json'), JSON.stringify(v1));
-      const store = new CorpusStore(dir, false);
+      store = new CorpusStore(dir, false);
       assert.equal(store.findByCitation('T.C. Memo. 1930-1', 2026), null);
       assert.ok(store.findByCitation('39 F.2d 540', 2023) !== null);
       assert.equal(store.findByCitation('Rev. Proc. 2024-40', 2026), null);
       assert.ok(store.findByCitation('Rev. Proc. 2024-40', 2025) !== null);
       assert.equal(store.getById('user-edited-162')?.body, 'User edited body that must survive migration.');
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      store?.close();
+      removeTempDir(dir);
     }
+  });
+
+  it('merges missing seed authorities into a migrated v1 install and keeps legacy hashes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'str-mig-merge-'));
+    let store: CorpusStore | undefined;
+    try {
+      const legacy162 = {
+        id: 'us-irc-162-2026', kind: 'irc_section', citation: 'IRC §162',
+        normalizedCitation: 'IRC §162', jurisdiction: 'US', taxYear: 2026,
+        effectiveFrom: '2026-01-01', effectiveTo: null,
+        title: 'Trade or business expenses',
+        body: 'Allows as a deduction all the ordinary and necessary expenses paid or incurred during the taxable year in carrying on any trade or business.',
+        crossLinks: ['Treas. Reg. §1.162-1'], formLines: ['1040-SCH-C:L28'],
+      };
+      const legacyHash = legacyRecordSha256(legacy162);
+      writeFileSync(join(dir, 'corpus.json'), JSON.stringify({
+        version: 1,
+        authorities: [{ ...legacy162, sha256: legacyHash }],
+      }));
+      store = new CorpusStore(dir, true);
+      const kept = store.getById('us-irc-162-2026');
+      assert.ok(kept !== null);
+      assert.equal(kept.body, legacy162.body);
+      assert.equal(kept.sha256, legacyHash);
+      assert.ok(store.findByCitation('Rev. Proc. 2025-32', 2026) !== null);
+      assert.ok(store.getById('us-rev-proc-2025-32-2026') !== null);
+      assert.ok(store.getById('us-pub-15-2026') !== null);
+      assert.ok(store.listAll().length >= SEED_AUTHORITIES.length);
+      assert.equal(existsSync(join(dir, 'corpus.v1.json.bak')), true);
+    } finally {
+      store?.close();
+      removeTempDir(dir);
+    }
+  });
+
+  it('labels IRS Publications as non-binding administrative guidance', () => {
+    const pub = buildAuthorityRecord({
+      kind: 'irs_pub', citation: 'IRS Pub. 15', jurisdiction: 'US', taxYear: 2026,
+      effectiveFrom: '2026-01-01', effectiveTo: null, title: 'Employer Tax Guide',
+      body: 'Publication 15 summarizes employer withholding duties.',
+    });
+    const irc = buildAuthorityRecord({
+      kind: 'irc_section', citation: 'IRC §3402', jurisdiction: 'US', taxYear: 2026,
+      effectiveFrom: '1954-08-16', effectiveTo: null, title: 'Income tax collected at source',
+      body: 'Employers must withhold income tax from wages.',
+    });
+    assert.equal(pub.bindingClass, 'non_binding');
+    assert.equal(pub.bindingLabel, IRS_PUB_NON_BINDING_LABEL);
+    assert.equal(irc.bindingClass, 'binding');
+    assert.equal(irc.bindingLabel, 'Binding primary authority');
+    const html = renderDashboardHtml({
+      authorities: [pub, irc], bookmarks: [], positions: [], staleAlerts: [],
+    });
+    assert.ok(html.includes(IRS_PUB_NON_BINDING_LABEL));
+    assert.ok(html.includes('Binding primary authority'));
+    const corpus = new CorpusStore(undefined, true);
+    const verified = verifyMemoCitations('Employer duties are summarized in IRS Pub. 15.', corpus, 2026);
+    assert.equal(verified.findings[0]!.label, IRS_PUB_NON_BINDING_LABEL);
+    const ircFinding = verifyMemoCitations('Wages are deductible under IRC §162.', corpus, 2026);
+    assert.equal(ircFinding.findings[0]!.label, 'Binding primary authority');
   });
 
   it('writes a directory pack, imports it, and fails closed on a flipped chunk byte', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-dirpack-'));
+    let store: CorpusStore | undefined;
+    let isolated: CorpusStore | undefined;
     try {
       const out = join(dir, 'pack');
       mkdirSync(out);
@@ -153,18 +221,21 @@ describe('Spec B temporal scope, licensing, packs, sqlite, and truth-pack figure
         taxYear: 2026,
       });
       assert.equal(manifest.recordCount, 3);
-      const store = new CorpusStore(join(dir, 'data'), false);
+      store = new CorpusStore(join(dir, 'data'), false);
       const report = store.importPackFile(out);
       assert.equal(report.imported, 3);
       const chunk = join(out, 'records-00001.ndjson');
       const raw = readFileSync(chunk);
       raw[10] = raw[10]! ^ 0xff;
       writeFileSync(chunk, raw);
-      const isolated = new CorpusStore(undefined, false);
-      assert.throws(() => isolated.importPackFile(out), /Checksum mismatch/);
-      assert.equal(isolated.listAll().length, 0);
+      const opened = new CorpusStore(undefined, false);
+      isolated = opened;
+      assert.throws(() => opened.importPackFile(out), /Checksum mismatch/);
+      assert.equal(opened.listAll().length, 0);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      store?.close();
+      isolated?.close();
+      removeTempDir(dir);
     }
   });
 
@@ -172,15 +243,29 @@ describe('Spec B temporal scope, licensing, packs, sqlite, and truth-pack figure
     setSqliteDisabledForTests(true);
     try {
       const dir = mkdtempSync(join(tmpdir(), 'str-nosql-'));
+      const store = new CorpusStore(dir, true);
       try {
-        const store = new CorpusStore(dir, true);
         const hits = store.search('IRC §162', { taxYear: 2024 });
         assert.equal(hits[0]!.authority.normalizedCitation, 'IRC §162');
       } finally {
-        rmSync(dir, { recursive: true, force: true });
+        store.close();
+        removeTempDir(dir);
       }
     } finally {
       setSqliteDisabledForTests(false);
+    }
+  });
+
+  it('releases the sqlite handle so the data directory can be deleted', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'str-sql-unlock-'));
+    const store = new CorpusStore(dir, true);
+    try {
+      assert.ok(store.search('IRC §162', { taxYear: 2026 }).length > 0);
+      store.close();
+      store.close();
+    } finally {
+      store.close();
+      removeTempDir(dir);
     }
   });
 });

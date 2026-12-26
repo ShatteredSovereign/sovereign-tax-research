@@ -26,6 +26,13 @@ export {
   parseCorpusPackXml,
 } from './importer.ts';
 export { SEED_AUTHORITIES } from './seed.ts';
+export {
+  BINDING_AUTHORITY_LABEL,
+  IRS_PUB_NON_BINDING_LABEL,
+  authorityBindingClass,
+  authorityBindingLabel,
+  type AuthorityBindingClass,
+} from './types.ts';
 export { CorpusStore } from './store.ts';
 export { US_JURISDICTIONS, assertJurisdiction, isSupportedJurisdiction } from './jurisdictions.ts';
 export { defaultCitatorStatus, isCitatorStatus, isCitatorWarning, isFailClosedCitator } from './types.ts';

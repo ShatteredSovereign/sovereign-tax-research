@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { CorpusStore, expandTaxSynonyms } from '../src/corpus/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('synonym expansion, excerpts, and persistent index cache', () => {
   it('expands S corp / QBI / passive loss / depreciation synonyms deterministically', () => {
@@ -24,22 +25,31 @@ describe('synonym expansion, excerpts, and persistent index cache', () => {
 
   it('persists a checksum-verified index and rebuilds after corpus mutation', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-idx-'));
+    const store = new CorpusStore(dir, true);
+    let reloaded: CorpusStore | undefined;
+    let rebuilt: CorpusStore | undefined;
     try {
-      const store = new CorpusStore(dir, true);
       const first = store.search('qualified business income', { taxYear: 2026 });
       assert.ok(first.length > 0);
       assert.equal(existsSync(join(dir, 'corpus.sqlite')), true);
+      store.close();
 
-      const reloaded = new CorpusStore(dir, false);
-      const second = reloaded.search('qualified business income', { taxYear: 2026 });
+      const again = new CorpusStore(dir, false);
+      reloaded = again;
+      const second = again.search('qualified business income', { taxYear: 2026 });
       assert.equal(second[0]!.authority.id, first[0]!.authority.id);
+      again.close();
 
       writeFileSync(join(dir, 'corpus-index.json'), JSON.stringify({ version: 1, corpusDigest: 'deadbeef', checksum: 'nope', snapshot: { avgLen: 1, df: [], docs: [] } }));
-      const rebuilt = new CorpusStore(dir, false);
-      const third = rebuilt.search('IRC §162', { taxYear: 2026 });
+      const next = new CorpusStore(dir, false);
+      rebuilt = next;
+      const third = next.search('IRC §162', { taxYear: 2026 });
       assert.equal(third[0]!.authority.normalizedCitation, 'IRC §162');
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      store.close();
+      reloaded?.close();
+      rebuilt?.close();
+      removeTempDir(dir);
     }
   });
 });

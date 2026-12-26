@@ -9,7 +9,7 @@ import {
   sanitizeUnicode,
   sha256Hex,
 } from '../core/index.ts';
-import { defaultCitatorStatus, TEMPORAL_SCOPES } from './types.ts';
+import { defaultCitatorStatus, TEMPORAL_SCOPES, withBindingMetadata } from './types.ts';
 import { legacyScope } from './temporal.ts';
 import { assertJurisdiction } from './jurisdictions.ts';
 import { DEFAULT_IMPORT_LIMITS } from './limits.ts';
@@ -94,11 +94,11 @@ export function buildAuthorityRecord(
   const sha256 = sha256Hex(
     `${kind}|${normalizedCitation}|${jurisdiction}|${taxYear}|${title}|${body}|${citatorStatus}|${supersededBy ?? ''}|${contentKind}|${temporal.temporalScope}`,
   );
-  return {
+  return withBindingMetadata({
     id, kind, citation, normalizedCitation, jurisdiction, taxYear, effectiveFrom, effectiveTo,
     sha256, title, body, crossLinks, formLines, citatorStatus, supersededBy, citatorNotes,
     contentKind, cpaReviewRequired, ...temporal,
-  };
+  });
 }
 
 function temporalFields(

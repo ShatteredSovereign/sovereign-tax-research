@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -15,6 +15,7 @@ import { isSqliteAvailable, SqliteCorpusIndex } from '../src/corpus/sqlite-store
 import { formatRatePpm, formatUsdFromCents } from '../src/corpus/statutory-figures.ts';
 import { CorpusStore } from '../src/corpus/store.ts';
 import type { AuthorityInput } from '../src/corpus/types.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 const BASE: AuthorityInput = {
   kind: 'irc_section', citation: 'IRC §1', jurisdiction: 'US', taxYear: 2026,
@@ -69,7 +70,7 @@ describe('Spec B coverage for chunking, migration, streaming, sqlite, and figure
       writeFileSync(emptyEcfr, '<DIV1 TYPE="TITLE" N="26"></DIV1>');
       assert.throws(() => streamOfficialXml(emptyEcfr, 'ecfr', 2026), /no convertible|Title 26/);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
@@ -91,23 +92,28 @@ describe('Spec B coverage for chunking, migration, streaming, sqlite, and figure
       }));
       assert.throws(() => loadDirectoryPack(join(dir, 'pack')), /recordCount/);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
   it('exercises sqlite search filters, empty queries, and close', () => {
     assert.equal(isSqliteAvailable(), true);
     const dir = mkdtempSync(join(tmpdir(), 'str-sql-'));
+    const store = new CorpusStore(dir, true);
+    let idx: SqliteCorpusIndex | undefined;
     try {
-      const store = new CorpusStore(dir, true);
       assert.equal(store.search('!!!', { taxYear: 2026 }).length >= 0, true);
       const filtered = store.search('trade', { taxYear: 2024, jurisdiction: 'US', kind: 'irc_section', limit: 3 });
       assert.ok(filtered.length > 0);
-      const idx = new SqliteCorpusIndex(join(dir, 'extra.sqlite'));
-      idx.replaceAll(store.listAll());
-      idx.close();
+      const opened = new SqliteCorpusIndex(join(dir, 'extra.sqlite'));
+      idx = opened;
+      opened.replaceAll(store.listAll());
+      opened.close();
+      opened.close();
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      idx?.close();
+      store.close();
+      removeTempDir(dir);
     }
   });
 });

@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BookmarkStore, CorpusStore, buildAuthorityRecord, verifyMemoCitations } from '../dist/index.js';
 
+const RM_OPTS = { recursive: true, force: true, maxRetries: 5, retryDelay: 50 };
+
 const AUTHORITIES_COUNT = 26_000;
 const VERIFICATIONS_COUNT = 2_000;
 const CARRYFORWARDS_COUNT = 1_000;
@@ -54,14 +56,18 @@ try {
   const packPath = join(dir, 'synthetic.ndjson');
   writeFileSync(packPath, `${ndjsonLines.join('\n')}\n`);
   const streamStore = new CorpusStore(join(dir, 'data'), false);
-  const tStream0 = performance.now();
-  const imported = streamStore.importPackFile(packPath);
-  streamMs = performance.now() - tStream0;
-  assert.equal(imported.imported, AUTHORITIES_COUNT);
-  const streamHit = streamStore.search('IRC §12500', { taxYear: 2025 });
-  assert.equal(streamHit[0].authority.normalizedCitation, 'IRC §12500');
+  try {
+    const tStream0 = performance.now();
+    const imported = streamStore.importPackFile(packPath);
+    streamMs = performance.now() - tStream0;
+    assert.equal(imported.imported, AUTHORITIES_COUNT);
+    const streamHit = streamStore.search('IRC §12500', { taxYear: 2025 });
+    assert.equal(streamHit[0].authority.normalizedCitation, 'IRC §12500');
+  } finally {
+    streamStore.close();
+  }
 } finally {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, RM_OPTS);
 }
 
 let verifiedOk = 0;

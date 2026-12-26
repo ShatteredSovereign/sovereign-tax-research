@@ -5,6 +5,7 @@ import { parseArgs } from './args.ts';
 import { CHECK_UPDATE_FAILED, CHECK_UPDATE_OK, checkNpmUpdate, type FetchLike } from './check-update.ts';
 import { dispatchCommand } from './commands.ts';
 import { buildAgeHintLine } from './update-notice.ts';
+import { isSupportInfoRequest, renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
 
 export const CLI_VERSION = '0.1.0';
 export const CLI_RELEASE_DATE = '2026-12-26';
@@ -36,6 +37,7 @@ Commands:
   str playbook publish|supersede|reply|assign-client|resolve|alerts|list ...
   str ui [--port 4318] [--data-dir DIR]
   str check-update
+${SUPPORT_INFO_HELP}
 `;
 
 function maybeEmitAgeHint(argv: readonly string[], io: CliIo): void {
@@ -56,12 +58,20 @@ function isFailedVerification(cmd: string, result: unknown): boolean {
   return (result as { verified?: boolean }).verified === false;
 }
 
+function isHelpRequest(cmd: string | undefined, flags: ReadonlyMap<string, string>): boolean {
+  return cmd === '' || cmd === 'help' || flags.has('help');
+}
+
 /** Run the CLI and return a process exit code. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   maybeEmitAgeHint(argv, io);
+  if (isSupportInfoRequest(argv)) {
+    io.stdout(`${renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })}\n`);
+    return 0;
+  }
   const args = parseArgs(argv);
   const cmd = args.positionals[0];
-  if (cmd === undefined || cmd === 'help' || args.flags.has('help')) {
+  if (cmd === undefined || isHelpRequest(cmd, args.flags)) {
     io.stdout(HELP_TEXT);
     return 0;
   }

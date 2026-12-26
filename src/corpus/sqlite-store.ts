@@ -51,6 +51,26 @@ function rowToRecord(row: Record<string, unknown>): AuthorityRecord {
   return JSON.parse(String(row['record_json'])) as AuthorityRecord;
 }
 
+function configureSqlite(db: SqliteDb): void {
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA synchronous = NORMAL;');
+  db.exec('PRAGMA busy_timeout = 5000;');
+}
+
+function writeAllRecords(db: SqliteDb, records: readonly AuthorityRecord[]): void {
+  db.exec('DELETE FROM authorities; DELETE FROM authorities_fts;');
+  const insert = db.prepare(
+    'INSERT INTO authorities(id, normalized_citation, base_citation, record_json) VALUES (?, ?, ?, ?)',
+  );
+  const fts = db.prepare(
+    'INSERT INTO authorities_fts(id, citation, normalized_citation, title, body, form_lines) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  for (const rec of records) {
+    insert.run(rec.id, rec.normalizedCitation, baseCitation(rec.normalizedCitation), JSON.stringify(rec));
+    fts.run(rec.id, rec.citation, rec.normalizedCitation, rec.title, rec.body, rec.formLines.join(' '));
+  }
+}
+
 /** SQLite-backed authority store with FTS5 search. */
 export class SqliteCorpusIndex {
   private readonly db: SqliteDb;
@@ -62,6 +82,7 @@ export class SqliteCorpusIndex {
     if (mod === null) throw new Error('node:sqlite is unavailable');
     this.db = new mod.DatabaseSync(path);
     try {
+      configureSqlite(this.db);
       this.db.exec(`
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS authorities (
@@ -81,18 +102,15 @@ export class SqliteCorpusIndex {
     }
   }
 
-  /** Replace all stored authorities and rebuild FTS. */
+  /** Replace all stored authorities and rebuild FTS inside one transaction. */
   replaceAll(records: readonly AuthorityRecord[]): void {
-    this.db.exec('DELETE FROM authorities; DELETE FROM authorities_fts;');
-    const insert = this.db.prepare(
-      'INSERT INTO authorities(id, normalized_citation, base_citation, record_json) VALUES (?, ?, ?, ?)',
-    );
-    const fts = this.db.prepare(
-      'INSERT INTO authorities_fts(id, citation, normalized_citation, title, body, form_lines) VALUES (?, ?, ?, ?, ?, ?)',
-    );
-    for (const rec of records) {
-      insert.run(rec.id, rec.normalizedCitation, baseCitation(rec.normalizedCitation), JSON.stringify(rec));
-      fts.run(rec.id, rec.citation, rec.normalizedCitation, rec.title, rec.body, rec.formLines.join(' '));
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      writeAllRecords(this.db, records);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
     }
   }
 

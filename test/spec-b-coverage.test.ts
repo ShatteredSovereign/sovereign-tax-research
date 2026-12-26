@@ -108,6 +108,10 @@ describe('Spec B coverage for chunking, migration, streaming, sqlite, and figure
       const opened = new SqliteCorpusIndex(join(dir, 'extra.sqlite'));
       idx = opened;
       opened.replaceAll(store.listAll());
+      const broken = { ...store.listAll()[0]! };
+      Object.defineProperty(broken, 'body', { value: 1n });
+      assert.throws(() => opened.replaceAll([broken]));
+      opened.replaceAll(store.listAll());
       opened.close();
       opened.close();
     } finally {

@@ -10,6 +10,7 @@ export {
   writeJsonAtomic,
   writeTextAtomic,
 } from './fs-atomic.ts';
+export { readUtf8Chunks } from './fs-stream.ts';
 export { canonicalJson, sha256Canonical, sha256Hex } from './hash.ts';
 export {
   assertInSet,

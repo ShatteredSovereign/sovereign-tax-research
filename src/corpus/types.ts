@@ -9,7 +9,18 @@ export type AuthorityKind =
   | 'irs_pub'
   | 'rev_rul'
   | 'rev_proc'
+  | 'irs_notice'
+  | 'plr'
+  | 'cca'
+  | 'tam'
+  | 'circular_230'
   | 'tax_court'
+  | 'court_opinion'
+  | 'federal_appellate'
+  | 'supreme_court'
+  | 'gaap_asc'
+  | 'aicpa_standard'
+  | 'gasb_standard'
   | 'state_statute'
   | 'state_bulletin';
 
@@ -20,10 +31,54 @@ export const AUTHORITY_KINDS: ReadonlySet<AuthorityKind> = new Set([
   'irs_pub',
   'rev_rul',
   'rev_proc',
+  'irs_notice',
+  'plr',
+  'cca',
+  'tam',
+  'circular_230',
   'tax_court',
+  'court_opinion',
+  'federal_appellate',
+  'supreme_court',
+  'gaap_asc',
+  'aicpa_standard',
+  'gasb_standard',
   'state_statute',
   'state_bulletin',
 ]);
+
+/** Citator status for a corpus record. CPA REVIEW ITEM for any non-good-law flag. */
+export type CitatorStatus =
+  | 'good_law'
+  | 'modified'
+  | 'superseded'
+  | 'obsoleted'
+  | 'sunset_scheduled';
+
+/** Allowed citator statuses (FM-026). */
+export const CITATOR_STATUSES: ReadonlySet<CitatorStatus> = new Set([
+  'good_law',
+  'modified',
+  'superseded',
+  'obsoleted',
+  'sunset_scheduled',
+]);
+
+/** Distinguishes bundled reference summaries from official imported statutory text. */
+export type ContentKind = 'reference_summary' | 'official_text' | 'metadata_only';
+
+/** Allowed content-kind values (FM-026). */
+export const CONTENT_KINDS: ReadonlySet<ContentKind> = new Set([
+  'reference_summary',
+  'official_text',
+  'metadata_only',
+]);
+
+/** How an authority applies across tax years. */
+export type TemporalScope = 'standing' | 'tax_year' | 'range';
+
+/** Allowed temporal-scope values (FM-026). */
+export const TEMPORAL_SCOPES: ReadonlySet<TemporalScope> = new Set(['standing', 'tax_year', 'range']);
 
 /** Input payload for adding or importing a primary-authority record. */
 export interface AuthorityInput {
@@ -38,6 +93,15 @@ export interface AuthorityInput {
   readonly body: string;
   readonly crossLinks?: readonly string[];
   readonly formLines?: readonly string[];
+  readonly citatorStatus?: CitatorStatus;
+  readonly supersededBy?: string | null;
+  readonly citatorNotes?: string | null;
+  readonly contentKind?: ContentKind;
+  readonly cpaReviewRequired?: boolean;
+  readonly temporalScope?: TemporalScope;
+  readonly effectiveFromTaxYear?: number | null;
+  readonly effectiveToTaxYear?: number | null;
+  readonly snapshotDate?: string | null;
 }
 
 /** Stored, hash-verified primary-authority record. */
@@ -55,6 +119,17 @@ export interface AuthorityRecord {
   readonly body: string;
   readonly crossLinks: readonly string[];
   readonly formLines: readonly string[];
+  readonly citatorStatus: CitatorStatus;
+  readonly supersededBy: string | null;
+  readonly citatorNotes: string | null;
+  readonly contentKind: ContentKind;
+  readonly cpaReviewRequired: boolean;
+  readonly temporalScope: TemporalScope;
+  readonly effectiveFromTaxYear: number | null;
+  readonly effectiveToTaxYear: number | null;
+  readonly snapshotDate: string | null;
+  readonly bindingClass: 'binding' | 'non_binding';
+  readonly bindingLabel: string | null;
 }
 
 /** Search filter options for BM25 corpus queries. */
@@ -71,12 +146,88 @@ export interface CorpusSearchResult {
   readonly score: number;
   readonly exactCitationMatch: boolean;
   readonly matchedTerms: readonly string[];
+  readonly excerpt: string;
+  readonly highlights: readonly string[];
 }
 
-/** Summary returned by offline JSON/XML corpus pack import. */
+/** Per-record import failure; never silently dropped. */
+export interface CorpusImportFailure {
+  readonly index: number;
+  readonly reason: string;
+}
+
+/** Summary returned by offline JSON/XML/NDJSON corpus pack import. */
 export interface CorpusImportReport {
   readonly imported: number;
   readonly updated: number;
+  readonly failed: number;
+  readonly truncated: boolean;
   readonly totalAuthorities: number;
-  readonly format: 'json' | 'xml';
+  readonly format: 'json' | 'xml' | 'ndjson';
+  readonly failures: readonly CorpusImportFailure[];
+}
+
+/** Configurable, finite-guarded importer safety bounds (FM-029). */
+export interface ImportLimits {
+  readonly maxRecords: number;
+  readonly maxFileBytes: number;
+  readonly maxBodyLen: number;
+  readonly maxLineBytes: number;
+}
+
+const FAIL_CLOSED_CITATOR: ReadonlySet<CitatorStatus> = new Set(['superseded', 'obsoleted']);
+const WARNING_CITATOR: ReadonlySet<CitatorStatus> = new Set(['modified', 'sunset_scheduled']);
+
+/** Default missing citator metadata to good_law for backward-compatible packs. */
+export function defaultCitatorStatus(value: CitatorStatus | undefined): CitatorStatus {
+  return value ?? 'good_law';
+}
+
+/** True when a cited authority must fail closed rather than verify as current. */
+export function isFailClosedCitator(status: CitatorStatus): boolean {
+  return status === 'superseded' || status === 'obsoleted' || FAIL_CLOSED_CITATOR.has(status);
+}
+
+/** True when a cited authority is still locatable but must be flagged. */
+export function isCitatorWarning(status: CitatorStatus): boolean {
+  return status === 'modified' || status === 'sunset_scheduled' || WARNING_CITATOR.has(status);
+}
+
+/** Validate a citator status string against the allowed set. */
+export function isCitatorStatus(value: string): value is CitatorStatus {
+  return CITATOR_STATUSES.has(value as CitatorStatus);
+}
+
+/** Whether a cited authority is binding law or non-binding guidance. */
+export type AuthorityBindingClass = 'binding' | 'non_binding';
+
+/** Display label for IRS Publications. */
+export const IRS_PUB_NON_BINDING_LABEL = 'Non-binding administrative guidance';
+
+/** Display label for IRC sections and Treasury Regulations. */
+export const BINDING_AUTHORITY_LABEL = 'Binding primary authority';
+
+const BINDING_KINDS: ReadonlySet<AuthorityKind> = new Set(['irc_section', 'treasury_reg', 'state_statute']);
+
+/** Classify an authority kind as binding law or non-binding guidance. */
+export function authorityBindingClass(kind: AuthorityKind): AuthorityBindingClass {
+  return BINDING_KINDS.has(kind) ? 'binding' : 'non_binding';
+}
+
+/** Human-readable binding label for IRC, Treasury Regulations, and IRS Publications. */
+export function authorityBindingLabel(kind: AuthorityKind): string | null {
+  if (kind === 'irs_pub') return IRS_PUB_NON_BINDING_LABEL;
+  if (kind === 'irc_section' || kind === 'treasury_reg') return BINDING_AUTHORITY_LABEL;
+  return null;
+}
+
+/** Attach derived binding metadata without changing the stored content hash. */
+export function withBindingMetadata<T extends { readonly kind: AuthorityKind }>(
+  rec: T,
+): T & { readonly bindingClass: AuthorityBindingClass; readonly bindingLabel: string | null } {
+  return {
+    ...rec,
+    bindingClass: authorityBindingClass(rec.kind),
+    bindingLabel: authorityBindingLabel(rec.kind),
+  };
 }

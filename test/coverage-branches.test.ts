@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -12,6 +12,7 @@ import { assertInSet, assertNonEmptyText, assertPositiveInt, assertTaxYear, cano
 import { CorpusStore, parseCorpusPackJson, parseCorpusPackXml } from '../src/corpus/index.ts';
 import { PositionStore } from '../src/positions/index.ts';
 import { renderDashboardHtml } from '../src/ui/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('branch coverage for CLI, importer, validation, and UI rendering', () => {
   it('covers CLI arg parsing, check-update edge statuses, and update-notice edge cases', async () => {
@@ -70,6 +71,10 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
         body: 'Prior year section 179 rules.',
       }]));
       assert.equal((await run(['import-pack', '--file', packPath, '--data-dir', dir])).code, 0);
+      assert.equal((await run(['build-pack', '--source', 'nope', '--file', packPath, '--out', join(dir, 'x.ndjson'), '--data-dir', dir])).code, 1);
+      const uslm = join(dir, 'mini-uslm.xml');
+      writeFileSync(uslm, '<uscDoc identifier="/us/usc/t26"><section identifier="/us/usc/t26/s61"><num>61</num><heading>Gross income defined</heading><content><p>Gross income means all income from whatever source derived.</p></content></section></uscDoc>');
+      assert.equal((await run(['build-pack', '--source', 'uslm', '--file', uslm, '--out', join(dir, 'usc.ndjson'), '--year', '2026', '--data-dir', dir])).code, 0);
       assert.equal((await run([
         'bookmark', 'pin', '--client', 'c1', '--year', '2025', '--citation', 'IRC §179',
         '--note', '2025 election', '--by', 'tyler', '--data-dir', dir,
@@ -81,7 +86,7 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
       writeFileSync(memoFile, 'Relying on IRC §179 for 2026.');
       assert.equal((await run(['verify-memo', '--file', memoFile, '--year', '2026', '--data-dir', dir])).code, 0);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
@@ -166,7 +171,7 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
         '--title', 'T2', '--stance', 'S2', '--by', 'pa', '--data-dir', dir,
       ])).code, 0);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
 
     const corpus = new CorpusStore(undefined, true);
@@ -177,11 +182,11 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
     const emptyWp = bm.exportWorkpaper('c3', 2026, corpus);
     assert.equal(emptyWp.bookmarkCount, 0);
     assert.ok(emptyWp.markdown.includes('No pinned research bookmarks'));
-    // Unlinked authority (no 2025 sha256) carried into 2026 where authority exists -> lawChanged false
+    // Standing IRC §162 keeps the same hash across years, so carryforward is not a law change.
     const cfUnlinked = bm.carryforward(2025, 2026, corpus, 'c3');
     assert.equal(cfUnlinked.totalCarried, 1);
     assert.equal(cfUnlinked.lawChangedCount, 0);
-    assert.equal(s162.taxYear, 2026);
+    assert.equal(s162.temporalScope, 'standing');
 
     const pos = new PositionStore();
     assert.equal(pos.resolveForClient('unknown-client').signingPartnerId, null);

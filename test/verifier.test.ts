@@ -8,7 +8,7 @@ describe('deterministic citation verifier (fail-closed)', () => {
     const corpus = new CorpusStore(undefined, true);
     const memo = [
       'Under 26 U.S.C. 179(b)(1) and Treas. Reg. §1.162-1, the equipment qualifies.',
-      'For Louisiana purposes, LA R.S. 47:32 imposes the 3% flat rate, and Rev. Proc. 2024-40 sets thresholds.',
+      'For Louisiana purposes, LA R.S. 47:32 imposes the Act 11 flat rate, and Rev. Proc. 2025-32 sets thresholds.',
     ].join(' ');
     const extracted = extractCitations(memo);
     assert.equal(extracted.length, 4);
@@ -35,7 +35,8 @@ describe('deterministic citation verifier (fail-closed)', () => {
 
   it('fails closed on stale/superseded tax-year citations and expired effectiveTo', () => {
     const corpus = new CorpusStore(undefined, true);
-    corpus.upsert({
+    const isolated = new CorpusStore(undefined, false);
+    isolated.upsert({
       id: 'us-irc-179-2024',
       kind: 'irc_section',
       citation: 'IRC §179',
@@ -46,10 +47,15 @@ describe('deterministic citation verifier (fail-closed)', () => {
       title: 'Section 179 (2024)',
       body: 'Prior-year 2024 dollar limits.',
     });
-    const resStale = verifyMemoCitations('Applying IRC §179 limits.', corpus, 2025);
+    const resStale = verifyMemoCitations('Applying IRC §179 limits.', isolated, 2025);
     assert.equal(resStale.verified, false);
     assert.equal(resStale.staleCount, 1);
-    assert.deepEqual(resStale.findings[0]!.availableYears, [2024, 2026]);
+    assert.deepEqual(resStale.findings[0]!.availableYears, [2024]);
+
+    const rpStale = verifyMemoCitations('Thresholds per Rev. Proc. 2024-40.', corpus, 2026);
+    assert.equal(rpStale.verified, false);
+    assert.equal(rpStale.findings[0]!.status, 'stale_tax_year');
+    assert.ok(rpStale.findings[0]!.message.includes('Rev. Proc. 2025-32'));
 
     corpus.upsert({
       id: 'us-irc-999-2026',

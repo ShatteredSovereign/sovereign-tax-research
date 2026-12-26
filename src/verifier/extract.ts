@@ -3,24 +3,10 @@
  */
 import { sanitizeUnicode } from '../core/index.ts';
 import { normalizeCitation } from '../corpus/index.ts';
+import { CITATION_PATTERNS } from './extract-patterns.ts';
 import type { ExtractedCitation } from './types.ts';
 
 const MAX_MEMO_CHARS = 500_000;
-
-interface PatternSpec {
-  readonly re: RegExp;
-}
-
-const CITATION_PATTERNS: readonly PatternSpec[] = [
-  { re: /\b(?:26\s*C\.?F\.?R\.?|Treas(?:ury)?\.?\s*Reg(?:s|ulation)?\.?)\s*§?\s*[0-9]{1,3}\.[0-9]{1,4}[a-z]?-[0-9]{1,3}[a-z]?(?:\([a-z0-9]{1,6}\)){0,4}/gi },
-  { re: /\b(?:26\s*U\.?S\.?C\.?A?\.?|I\.?R\.?C\.?|Sec(?:tion)?\.?)\s*§?\s*[0-9]{1,5}[a-z]?(?:\([a-z0-9]{1,6}\)){0,4}/gi },
-  { re: /§\s*[0-9]{1,5}[a-z]?(?:\([a-z0-9]{1,6}\)){0,4}/g },
-  { re: /\bRev(?:enue)?\.?\s*(?:Rul(?:ing)?|Proc(?:edure)?)\.?\s*[0-9]{2,4}-[0-9]{1,4}/gi },
-  { re: /\b(?:IRS\s+)?Pub(?:lication)?\.?\s*[0-9]{1,4}[a-z]?/gi },
-  { re: /\bT\.?C\.?\s*Memo\.?\s*[0-9]{4}-[0-9]{1,4}/gi },
-  { re: /\b(?:LA\.?\s*)?R\.?S\.?\s*[0-9]{1,3}:[0-9]{1,4}(?:\.[0-9]{1,3})?(?:\([a-z0-9]{1,6}\)){0,3}/gi },
-  { re: /\b(?:LA\.?|LDR)\s+(?:LDR\s+)?IT-?540B\b/gi },
-];
 
 interface Span {
   readonly start: number;

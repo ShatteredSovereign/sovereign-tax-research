@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { PositionStore, detectPartnerTransferConflicts } from '../src/positions/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('multi-partner ownership chain, playbooks, staff debate, and immutable supersede', () => {
   it('resolves 3-layer hierarchy (firm_mandatory > client_override > partner_playbook)', () => {
@@ -150,7 +151,7 @@ describe('multi-partner ownership chain, playbooks, staff debate, and immutable 
         reason: 'duplicate',
       }), /already superseded/);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 });

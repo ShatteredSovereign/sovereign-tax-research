@@ -3,6 +3,7 @@
  */
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OLRC_DOWNLOAD_URL } from '../corpus/pack-builder/index.ts';
 import { findPackageFacts } from '../support/package-facts.ts';
 import { parseArgs } from './args.ts';
 import { CHECK_UPDATE_FAILED, CHECK_UPDATE_OK, checkNpmUpdate, type FetchLike } from './check-update.ts';
@@ -41,7 +42,9 @@ Commands:
   str init [--data-dir DIR]
   str search --query TEXT [--year YYYY] [--limit N]
   str form-line --line FORM:LINE [--year YYYY]
-  str import-pack --file PATH.(json|xml)
+  str import-pack --file PATH.(json|xml|ndjson|jsonl)|PACK_DIR
+  str build-pack --source uslm|ecfr|bundle --file PATH --out PATH.(ndjson|dir) [--year YYYY]
+  OLRC Title 26 XML: ${OLRC_DOWNLOAD_URL}
   str verify-memo (--text TEXT | --file PATH) [--year YYYY]
   str bookmark pin --client ID --year YYYY --citation CITE --note TEXT --by USER [--line L] [--gl ACCT]
   str bookmark list [--client ID] [--year YYYY]

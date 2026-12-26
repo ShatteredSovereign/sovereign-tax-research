@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -16,6 +16,7 @@ import {
   resolveModuleDataDir,
 } from '../src/module-contract/index.ts';
 import { escapeHtml, renderSovereignEmblemSvg, startTaxResearchServer } from '../src/ui/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
   it('exports valid sovereign.module.v1 manifest, tutorial steps, and RBAC', () => {
@@ -39,7 +40,7 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
       assert.ok(resolveModuleDataDir(dir, { activeCompanyId: 'firm1', activeBooksPath: null }).includes('firm1'));
       assert.ok(resolveModuleDataDir(dir, { activeCompanyId: 'firm1', activeBooksPath: join(dir, 'books.db') }).endsWith('tax-research'));
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
@@ -84,7 +85,7 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
       assert.equal(badJson.status, 400);
     } finally {
       await new Promise((r) => server.close(r));
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 
@@ -166,7 +167,7 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
       const errUpd = await checkNpmUpdate('sovereign-tax-research', '0.1.0', () => Promise.reject(new Error('offline')));
       assert.equal(errUpd.status, 'error');
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 });

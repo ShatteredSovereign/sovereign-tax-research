@@ -27,7 +27,7 @@ export interface DashboardViewModel {
 function renderAuthoritiesList(items: readonly AuthorityRecord[]): string {
   return items.slice(0, MAX_READER_ITEMS).map((a) => `
     <div class="item">
-      <div><span class="pill">${escapeHtml(a.normalizedCitation)}</span><span class="pill">TY ${a.taxYear}</span><strong>${escapeHtml(a.title)}</strong></div>
+      <div><span class="pill">${escapeHtml(a.normalizedCitation)}</span><span class="pill">TY ${a.taxYear}</span>${a.bindingLabel === null ? '' : `<span class="pill">${escapeHtml(a.bindingLabel)}</span>`}<strong>${escapeHtml(a.title)}</strong></div>
       <p>${escapeHtml(a.body)}</p>
       <div class="mono">SHA-256: ${escapeHtml(a.sha256.slice(0, SHA_PREVIEW_LEN))}... | Form Lines: ${escapeHtml(a.formLines.join(', ') || 'none')}</div>
     </div>

@@ -2,11 +2,12 @@
  * Regression tests for str --version / -V / -v and --help / -h flags.
  */
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { runCli } from '../src/cli/main.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 const PKG_VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
@@ -67,7 +68,7 @@ describe('str feedback command', () => {
       assert.equal(await runCli(['feedback', '--data-dir', join(dir, 'never')], { stdout: (t) => out.push(t), stderr: () => undefined }), 0);
       assert.equal(existsSync(join(dir, 'never')), false);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 });

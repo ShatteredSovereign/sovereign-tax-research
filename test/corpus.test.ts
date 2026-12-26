@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -11,6 +11,7 @@ import {
   normalizeCitation,
   normalizeFormLine,
 } from '../src/corpus/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('corpus normalization, BM25 search, form-line lookup, and offline packs', () => {
   it('normalizes equivalent federal and Louisiana citations identically', () => {
@@ -55,8 +56,11 @@ describe('corpus normalization, BM25 search, form-line lookup, and offline packs
 
   it('imports offline JSON and XML corpus packs and persists atomically to disk', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-corpus-'));
+    let store: CorpusStore | undefined;
+    let reloaded: CorpusStore | undefined;
     try {
-      const store = new CorpusStore(dir, true);
+      const opened = new CorpusStore(dir, true);
+      store = opened;
       const jsonPath = join(dir, 'pack.json');
       writeFileSync(jsonPath, JSON.stringify({
         authorities: [
@@ -74,14 +78,14 @@ describe('corpus normalization, BM25 search, form-line lookup, and offline packs
           },
         ],
       }));
-      const rJson = store.importPackFile(jsonPath);
+      const rJson = opened.importPackFile(jsonPath);
       assert.equal(rJson.format, 'json');
       assert.equal(rJson.imported, 1);
 
       const xmlPath = join(dir, 'pack.xml');
       writeFileSync(xmlPath, `<corpus><authority>
         <kind>irc_section</kind>
-        <citation>IRC §274</citation>
+        <citation>IRC §68</citation>
         <jurisdiction>US</jurisdiction>
         <taxYear>2026</taxYear>
         <effectiveFrom>2026-01-01</effectiveFrom>
@@ -91,25 +95,28 @@ describe('corpus normalization, BM25 search, form-line lookup, and offline packs
         <crossLinks>IRC §162</crossLinks>
         <formLines>1040-SCH-C:L24B</formLines>
       </authority></corpus>`);
-      const rXml = store.importPackFile(xmlPath);
+      const rXml = opened.importPackFile(xmlPath);
       assert.equal(rXml.format, 'xml');
       assert.equal(rXml.imported, 1);
 
-      const reloaded = new CorpusStore(dir, false);
-      assert.ok(reloaded.findByCitation('IRS Pub. 535', 2026) !== null);
-      const s274 = reloaded.findByCitation('§274', 2026);
-      assert.ok(s274 !== null);
-      assert.ok(s274.title.includes('&'));
-      assert.ok(reloaded.getById(s274.id) !== null);
-      assert.equal(reloaded.getById('missing-id'), null);
+      const again = new CorpusStore(dir, false);
+      reloaded = again;
+      assert.ok(again.findByCitation('IRS Pub. 535', 2026) !== null);
+      const s68 = again.findByCitation('§68', 2026);
+      assert.ok(s68 !== null);
+      assert.ok(s68.title.includes('&'));
+      assert.ok(again.getById(s68.id) !== null);
+      assert.equal(again.getById('missing-id'), null);
 
-      const updated = reloaded.upsert({
-        ...s274,
+      const updated = again.upsert({
+        ...s68,
         body: 'Updated strict substantiation text.',
       });
-      assert.notEqual(updated.sha256, s274.sha256);
+      assert.notEqual(updated.sha256, s68.sha256);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      store?.close();
+      reloaded?.close();
+      removeTempDir(dir);
     }
   });
 

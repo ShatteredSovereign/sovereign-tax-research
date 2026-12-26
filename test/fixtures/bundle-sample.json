@@ -1,0 +1,18 @@
+{
+  "authorities": [
+    {
+      "kind": "irs_pub",
+      "citation": "IRS Pub. 946",
+      "jurisdiction": "US",
+      "title": "How To Depreciate Property",
+      "body": "Official-source bundle fixture for Publication 946 depreciation guidance."
+    },
+    {
+      "kind": "state_statute",
+      "citation": "LA R.S. 47:32",
+      "jurisdiction": "LA",
+      "title": "Louisiana individual income tax",
+      "body": "Official-source bundle fixture for Louisiana R.S. 47:32."
+    }
+  ]
+}

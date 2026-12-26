@@ -44,5 +44,5 @@ try {
   }
   console.log('smoke: PASS (standalone CLI + Flagship Web UI + sovereign.tax-research.v1)');
 } finally {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
 }

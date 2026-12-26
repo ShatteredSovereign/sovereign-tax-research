@@ -1,6 +1,8 @@
 /**
  * Server-rendered Flagship HTML for Sovereign Tax Research.
  */
+import { injectSupportInfoPanel } from './support-info-panel.ts';
+import { getSupportInfo } from '../support/support-info.ts';
 import type { ClientBookmark } from '../bookmarks/index.ts';
 import type { AuthorityRecord } from '../corpus/index.ts';
 import { TAX_RESEARCH_TUTORIAL_STEPS } from '../module-contract/index.ts';
@@ -103,7 +105,7 @@ const MODALS_HTML = [
 
 /** Render the full Flagship Tax Research HTML workspace. */
 export function renderDashboardHtml(vm: DashboardViewModel): string {
-  return [
+  const html = [
     '<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
     `<title>Sovereign Tax Research</title><style>${renderStylesheet()}</style></head><body>`,
@@ -122,4 +124,5 @@ export function renderDashboardHtml(vm: DashboardViewModel): string {
     MODALS_HTML,
     `<script>${renderClientScript(TAX_RESEARCH_TUTORIAL_STEPS)}</script></body></html>`,
   ].join('');
+  return injectSupportInfoPanel(html, getSupportInfo({ taxPackVersion: '2026.1' }));
 }

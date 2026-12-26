@@ -41,4 +41,4 @@ npx str ui --port 4318
 
 ## License
 
-MIT — Copyright (c) 2026 Tyler Tolbert / Infinite Systems LLC.
+MIT. Copyright (c) 2026 Tyler Tolbert / Infinite Systems LLC.

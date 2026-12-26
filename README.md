@@ -44,6 +44,16 @@ npx str ui --port 4318
 - Displayed TY2025/TY2026 statutory dollar amounts come from the Finance statutory truth pack. OBBBA (P.L. 119-21) modified TY2025 amounts after Rev. Proc. 2024-40. CPA REVIEW ITEM.
 - Citation extraction covers IRC, Treasury Regulations, Rev. Rul./Proc., Notices, PLR/CCA/TAM, Circular 230, Tax Court and reporter cites, ASC/AU-C/AR-C, Louisiana, DC Code, and general state statute patterns. Citator flags (`modified`, `superseded`, `obsoleted`, `sunset_scheduled`) are research aids, not a commercial citator.
 
+## Part of Infinite Systems
+
+This repository is the MIT source for Sovereign Tax Research, a desktop-first tax research module with **BYOK AI**. You bring your own API key if you want model help. Citation search and verification still run from the local corpus.
+
+- [Desktop product page](https://infinitesystems.org/products/tax-research)
+- [Live interactive browser sandbox](https://infinitesystems.org/demo/tax-research) (no signup required)
+- [Full CPA workflow sandbox](https://infinitesystems.org/demo/cpa-workflow)
+- [Scale x Module pricing](https://infinitesystems.org/pricing)
+- [Companion open-source packages](https://infinitesystems.org/open-source)
+
 ## License
 
 MIT. Copyright (c) 2026 Tyler Tolbert / Infinite Systems LLC.

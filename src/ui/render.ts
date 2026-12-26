@@ -1,7 +1,7 @@
 /**
  * Server-rendered Flagship HTML for Sovereign Tax Research.
  */
-import { injectSupportInfoPanel } from './support-info-panel.ts';
+import { injectBillingPanel, injectSupportInfoPanel } from './support-info-panel.ts';
 import { getSupportInfo } from '../support/support-info.ts';
 import type { ClientBookmark } from '../bookmarks/index.ts';
 import type { AuthorityRecord } from '../corpus/index.ts';
@@ -124,5 +124,5 @@ export function renderDashboardHtml(vm: DashboardViewModel): string {
     MODALS_HTML,
     `<script>${renderClientScript(TAX_RESEARCH_TUTORIAL_STEPS)}</script></body></html>`,
   ].join('');
-  return injectSupportInfoPanel(html, getSupportInfo({ taxPackVersion: '2026.1' }));
+  return injectBillingPanel(injectSupportInfoPanel(html, getSupportInfo({ taxPackVersion: '2026.1' })), 'tax-research');
 }

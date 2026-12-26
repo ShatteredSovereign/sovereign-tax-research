@@ -8,7 +8,7 @@ import { parseArgs } from './args.ts';
 import { CHECK_UPDATE_FAILED, CHECK_UPDATE_OK, checkNpmUpdate, type FetchLike } from './check-update.ts';
 import { dispatchCommand } from './commands.ts';
 import { buildAgeHintLine } from './update-notice.ts';
-import { isSupportInfoRequest, renderSupportInfoCommand, SUPPORT_INFO_HELP } from './support-info-cli.ts';
+import { BILLING_HELP, SUPPORT_INFO_HELP, trySupportOrBillingCommand } from './support-info-cli.ts';
 
 export const CLI_VERSION = findPackageFacts(dirname(fileURLToPath(import.meta.url))).version;
 export const CLI_RELEASE_DATE = '2026-12-26';
@@ -45,6 +45,7 @@ Commands:
   str check-update
   str --version | -V | -v
 ${SUPPORT_INFO_HELP}
+${BILLING_HELP}
 `;
 
 function maybeEmitAgeHint(argv: readonly string[], io: CliIo): void {
@@ -76,8 +77,9 @@ function isHelpRequest(cmd: string, flags: ReadonlyMap<string, string>): boolean
 /** Run the CLI and return a process exit code. */
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   maybeEmitAgeHint(argv, io);
-  if (isSupportInfoRequest(argv)) {
-    io.stdout(`${renderSupportInfoCommand(argv.slice(1), { taxPackVersion: '2026.1' })}\n`);
+  const metaOut = trySupportOrBillingCommand(argv, { appSlug: 'tax-research', taxPackVersion: '2026.1' });
+  if (metaOut !== null) {
+    io.stdout(`${metaOut}\n`);
     return 0;
   }
   const args = parseArgs(argv);

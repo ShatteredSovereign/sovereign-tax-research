@@ -1,0 +1,10 @@
+name: Feature Request
+description: Propose a primary-authority format, state citation rule, or workflow improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Describe the feature
+    validations:
+      required: true

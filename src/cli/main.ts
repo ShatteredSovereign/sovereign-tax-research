@@ -1,0 +1,89 @@
+/**
+ * Main CLI router for sovereign-tax-research (str).
+ */
+import { parseArgs } from './args.ts';
+import { CHECK_UPDATE_FAILED, CHECK_UPDATE_OK, checkNpmUpdate, type FetchLike } from './check-update.ts';
+import { dispatchCommand } from './commands.ts';
+import { buildAgeHintLine } from './update-notice.ts';
+
+export const CLI_VERSION = '0.1.0';
+export const CLI_RELEASE_DATE = '2026-12-26';
+export const CLI_PACKAGE_NAME = 'sovereign-tax-research';
+
+/** Injectable CLI I/O streams and environment hooks. */
+export interface CliIo {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+  readonly isStderrTty?: boolean;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly now?: Date;
+  readonly fetchImpl?: FetchLike;
+}
+
+const HELP_TEXT = `sovereign-tax-research (str) v${CLI_VERSION}
+Offline primary-authority tax research, deterministic citation verification, client bookmarks, and partner playbooks.
+
+Commands:
+  str init [--data-dir DIR]
+  str search --query TEXT [--year YYYY] [--limit N]
+  str form-line --line FORM:LINE [--year YYYY]
+  str import-pack --file PATH.(json|xml)
+  str verify-memo (--text TEXT | --file PATH) [--year YYYY]
+  str bookmark pin --client ID --year YYYY --citation CITE --note TEXT --by USER [--line L] [--gl ACCT]
+  str bookmark list [--client ID] [--year YYYY]
+  str bookmark workpaper --client ID --year YYYY
+  str carryforward --from YYYY --to YYYY [--client ID]
+  str playbook publish|supersede|reply|assign-client|resolve|alerts|list ...
+  str ui [--port 4318] [--data-dir DIR]
+  str check-update
+`;
+
+function maybeEmitAgeHint(argv: readonly string[], io: CliIo): void {
+  const hint = buildAgeHintLine({
+    toolName: 'str',
+    version: CLI_VERSION,
+    releaseDate: CLI_RELEASE_DATE,
+    now: io.now ?? new Date(),
+    isStderrTty: io.isStderrTty === true,
+    argv,
+    env: io.env ?? process.env,
+  });
+  if (hint !== null) io.stderr(`${hint}\n`);
+}
+
+function isFailedVerification(cmd: string, result: unknown): boolean {
+  if (cmd !== 'verify-memo' || typeof result !== 'object' || result === null) return false;
+  return (result as { verified?: boolean }).verified === false;
+}
+
+/** Run the CLI and return a process exit code. */
+export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
+  maybeEmitAgeHint(argv, io);
+  const args = parseArgs(argv);
+  const cmd = args.positionals[0];
+  if (cmd === undefined || cmd === 'help' || args.flags.has('help')) {
+    io.stdout(HELP_TEXT);
+    return 0;
+  }
+  if (cmd === 'version' || args.flags.has('version')) {
+    io.stdout(`${CLI_VERSION}\n`);
+    return 0;
+  }
+  if (cmd === 'check-update') {
+    const res = await checkNpmUpdate(CLI_PACKAGE_NAME, CLI_VERSION, io.fetchImpl);
+    io.stdout(`${JSON.stringify(res, null, 2)}\n`);
+    return res.status === 'error' ? CHECK_UPDATE_FAILED : CHECK_UPDATE_OK;
+  }
+  return runDomainCommand(cmd, args, io);
+}
+
+async function runDomainCommand(cmd: string, args: ReturnType<typeof parseArgs>, io: CliIo): Promise<number> {
+  try {
+    const result = await dispatchCommand(cmd, args);
+    io.stdout(`${JSON.stringify(result, null, 2)}\n`);
+    return isFailedVerification(cmd, result) ? 1 : 0;
+  } catch (err) {
+    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+    return 1;
+  }
+}

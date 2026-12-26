@@ -1,0 +1,22 @@
+/**
+ * Core utilities barrel export.
+ */
+export { TaxResearchError, fail, type TaxResearchErrorCode } from './errors.ts';
+export {
+  assertInsideRoot,
+  ensureSafeDir,
+  parseJsonSafe,
+  readBoundedUtf8,
+  writeJsonAtomic,
+  writeTextAtomic,
+} from './fs-atomic.ts';
+export { canonicalJson, sha256Canonical, sha256Hex } from './hash.ts';
+export {
+  assertInSet,
+  assertIsoDate,
+  assertNonEmptyText,
+  assertPositiveInt,
+  assertSafeId,
+  assertTaxYear,
+  sanitizeUnicode,
+} from './validate.ts';

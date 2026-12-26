@@ -1,0 +1,10 @@
+name: Bug Report
+description: Report a defect in sovereign-tax-research
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+    validations:
+      required: true

@@ -1,0 +1,27 @@
+{
+  "quality": {
+    "coreModules": [
+      "src/core/errors.ts",
+      "src/core/hash.ts",
+      "src/core/validate.ts",
+      "src/module-contract/rbac.ts",
+      "src/corpus/normalize.ts",
+      "src/corpus/bm25.ts",
+      "src/verifier/extract.ts",
+      "src/verifier/verify.ts",
+      "src/positions/resolution.ts",
+      "src/positions/ownership.ts",
+      "src/bookmarks/carryforward.ts",
+      "src/bookmarks/workpaper.ts"
+    ],
+    "cliFiles": [
+      "src/cli/bin.ts",
+      "src/cli/main.ts",
+      "src/cli/args.ts",
+      "src/cli/commands.ts",
+      "src/cli/commands-positions.ts",
+      "src/cli/check-update.ts",
+      "src/cli/update-notice.ts"
+    ]
+  }
+}

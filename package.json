@@ -1,0 +1,82 @@
+{
+  "name": "sovereign-tax-research",
+  "version": "0.1.0",
+  "description": "Standalone local-first CPA primary-authority tax research engine with deterministic citation verification, client-pinned bookmarks, per-partner playbooks, and sovereign.module.v1 bolt-in for Grok Build and Sovereign Suite.",
+  "license": "MIT",
+  "author": "Tyler Tolbert",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShatteredSovereign/sovereign-tax-research.git"
+  },
+  "homepage": "https://github.com/ShatteredSovereign/sovereign-tax-research#readme",
+  "bugs": {
+    "url": "https://github.com/ShatteredSovereign/sovereign-tax-research/issues"
+  },
+  "keywords": [
+    "tax-research",
+    "irc",
+    "treasury-regulations",
+    "citation-verifier",
+    "cpa",
+    "tax-prep",
+    "louisiana-tax",
+    "bm25",
+    "local-first",
+    "offline",
+    "cli",
+    "nodejs",
+    "typescript",
+    "grok build",
+    "cursor"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./module": {
+      "types": "./dist/module-contract/index.d.ts",
+      "default": "./dist/module-contract/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "sovereign-tax-research": "dist/cli/bin.js",
+    "str": "dist/cli/bin.js"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "node --test --test-reporter=spec \"test/**/*.test.ts\"",
+    "test:coverage": "node -e \"require('fs').mkdirSync('coverage',{recursive:true})\" && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && node scripts/lcov-to-summary.mjs",
+    "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
+    "data-guard": "node scripts/data-guard.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "stress": "node scripts/stress.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run data-guard && npm run test:coverage && npm run build && npm run smoke",
+    "prepack": "npm run build",
+    "benchmark": "node scripts/benchmark.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.75.0"
+  }
+}

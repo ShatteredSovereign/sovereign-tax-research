@@ -10,7 +10,7 @@ Small and mid-sized CPA firms pay thousands of dollars per seat each year for le
 
 ## Capabilities
 
-- **Versioned Public-Domain Primary-Authority Corpus & BM25 Search (`src/corpus/`)**: Built-in everyday federal & Louisiana seed corpus (IRC §162, §179, §199A, §280A, §460 Construction POC, §611/§613 Oil & Gas Depletion, §1031, §6694, §7216, Treas. Regs, Rev. Rul./Proc., Tax Court, LA R.S. 47:32 Act 11 3% flat tax & IT-540B residency) plus offline JSON/XML corpus pack import.
+- **Versioned Public-Domain Primary-Authority Corpus & BM25 Search (`src/corpus/`)**: Built-in multi-year (TY2022-TY2026) federal, Circular 230, landmark-case, IRS Publication, Louisiana, and DC **reference summaries**, plus a **metadata-only** FASB ASC / AICPA AU-C/AR-C / GASB citation index (`CPA REVIEW ITEM`). Copyrighted standard text is not bundled; licensed users may import a local pack. Full official IRC and Treasury Regulation text is **not** bundled; firms import OLRC USLM Title 26 and eCFR 26 CFR packs built by `str build-pack`.
 - **Deterministic Citation Verifier (`src/verifier/`)**: Parses citations from any draft memo or BYOK AI synthesis and verifies every citation verbatim against the local corpus for the target tax year. Hallucinated, stale, or missing citations **fail closed** (`verified: false`).
 - **Multi-Partner Ownership Chain, Per-Partner Playbooks & Staff Debate (`src/positions/`)**: Three-layer resolution (`firm_mandatory` > `client_override` > `partner_playbook`), automatic Partner-Transfer Conflict Detection, threaded staff counter-citations with `needsReview` flags, immutable `supersede` history (never overwrites), and stale-guidance alerts on open returns.
 - **Client-Pinned Research Bookmarks & Next-Year Carryforward (`src/bookmarks/`)**: Pin authorities directly to a client file with preparer notes, carry forward permanent positions with automatic SHA-256 law-change alerts, and export deterministic IRC §6694 audit-defense workpapers (Markdown + JSON + SHA-256).
@@ -24,6 +24,8 @@ npm run verify
 npx str init
 npx str search --query "26 U.S.C. 179"
 npx str verify-memo --text "Relying on IRC §179 and LA R.S. 47:32." --year 2026
+npx str build-pack --source uslm --file title26.xml --out title26-pack --year 2026
+npx str import-pack --file title26-pack
 npx str ui --port 4318
 ```
 
@@ -36,8 +38,11 @@ npx str ui --port 4318
 
 ## Known Limits
 
-- Ships with a curated everyday CPA seed corpus; firms load full annual IRC/CFR/state packs offline via `str import-pack --file pack.(json|xml)`.
-- Citation extraction covers standard federal IRC, Treasury Regulation, IRS Ruling/Procedure/Pub, Tax Court Memo, and Louisiana R.S./LDR patterns; uncommon state citation formats can be added to `src/corpus/normalize.ts` and `src/verifier/extract.ts`.
+- The built-in corpus is a curated set of **reference summaries** for open audit years TY2022-TY2026. It is not official statutory, regulatory, or opinion text. Statutory, rate, and regulatory items are tagged `CPA REVIEW ITEM`.
+- Full Title 26 (IRC) and 26 CFR text requires downloading official OLRC USLM and eCFR XML and running `str build-pack`, then `str import-pack`. Download OLRC XML from `https://uscode.house.gov/download.html` (`download.shtml` returns 404). The pack builder streams Title 26 USLM (~55.9 MB) and eCFR Title 26 (~87.8 MB) XML and writes Spec B directory packs (chunked NDJSON + manifest) or a single NDJSON file. The importer streams NDJSON/JSONL, XML, and directory packs; checksum failures import zero records.
+- Persistence uses Node 24 `node:sqlite` with FTS5 when available, and falls back to JSON + BM25 otherwise. Existing `corpus.json` v1 installs are migrated; unmodified legacy Cohan and Rev. Proc. 2024-40 seed records are replaced, user edits are kept, and the v1 file is retained as `corpus.v1.json.bak`.
+- Displayed TY2025/TY2026 statutory dollar amounts come from the Finance statutory truth pack. OBBBA (P.L. 119-21) modified TY2025 amounts after Rev. Proc. 2024-40. CPA REVIEW ITEM.
+- Citation extraction covers IRC, Treasury Regulations, Rev. Rul./Proc., Notices, PLR/CCA/TAM, Circular 230, Tax Court and reporter cites, ASC/AU-C/AR-C, Louisiana, DC Code, and general state statute patterns. Citator flags (`modified`, `superseded`, `obsoleted`, `sunset_scheduled`) are research aids, not a commercial citator.
 
 ## License
 

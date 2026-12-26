@@ -13,8 +13,8 @@ import {
   readBoundedUtf8,
   sanitizeUnicode,
 } from '../src/core/index.ts';
-import { CorpusStore, parseCorpusPackJson, parseCorpusPackXml } from '../src/corpus/index.ts';
-import { verifyMemoCitations } from '../src/verifier/index.ts';
+import { CorpusStore, parseCorpusPackJson, parseCorpusPackXml, resolveImportLimits, streamNdjsonPack } from '../src/corpus/index.ts';
+import { extractCitations, verifyMemoCitations } from '../src/verifier/index.ts';
 
 describe('red-team & Failure-Mode Registry adversarial invariants', () => {
   it('strips invisible Unicode and bidi overrides before citation verification (FM-012)', () => {
@@ -64,5 +64,34 @@ describe('red-team & Failure-Mode Registry adversarial invariants', () => {
     assert.throws(() => assertTaxYear(Number.NaN), /between/);
     assert.throws(() => assertPositiveInt(Number.POSITIVE_INFINITY, 'limit'), /positive integer/);
     assert.throws(() => assertSafeId('../bad', 'id'), /must match/);
+  });
+
+  it('extracts new citation families in linear time on ReDoS-shaped hostile memos (FM-013)', () => {
+    const evil = `39 F.2d 540 ${'('.repeat(3000)}${'a'.repeat(3000)} Notice 2018-76 ${'10.'.repeat(2000)} ASC 606 ${'AU-C '.repeat(1500)}`;
+    const t0 = performance.now();
+    const extracted = extractCitations(evil);
+    const elapsed = performance.now() - t0;
+    assert.ok(extracted.some((c) => c.normalized === '39 F.2d 540'));
+    assert.ok(elapsed < 250, `Expected linear time <250ms, got ${elapsed}ms`);
+  });
+
+  it('rejects prototype-pollution keys, traversal, and oversize streaming inputs (FM-008, FM-014, FM-029)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'str-adv2-'));
+    try {
+      const nd = join(dir, 'poison.ndjson');
+      writeFileSync(nd, '{"__proto__":{"polluted":true},"kind":"irc_section"}\n');
+      assert.throws(() => streamNdjsonPack(nd), /Forbidden JSON key/);
+      const outside = join(dir, '..', 'escape.ndjson');
+      writeFileSync(join(dir, 'ok.ndjson'), `${JSON.stringify({
+        kind: 'irc_section', citation: 'IRC §61', jurisdiction: 'US', taxYear: 2026,
+        effectiveFrom: '2026-01-01', effectiveTo: null, title: 'Gross income', body: 'Gross income includes all income from whatever source derived.',
+      })}\n`);
+      const store = new CorpusStore(dir, false);
+      assert.equal(store.importPackFile(join(dir, 'ok.ndjson')).imported, 1);
+      assert.throws(() => store.importPackFile(outside), /ENOENT|no such file|FS_SECURITY|IMPORT_FAILED/);
+      assert.throws(() => resolveImportLimits({ maxLineBytes: 0 }), /positive integer/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

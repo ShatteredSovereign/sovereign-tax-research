@@ -81,7 +81,7 @@ describe('corpus normalization, BM25 search, form-line lookup, and offline packs
       const xmlPath = join(dir, 'pack.xml');
       writeFileSync(xmlPath, `<corpus><authority>
         <kind>irc_section</kind>
-        <citation>IRC §274</citation>
+        <citation>IRC §68</citation>
         <jurisdiction>US</jurisdiction>
         <taxYear>2026</taxYear>
         <effectiveFrom>2026-01-01</effectiveFrom>
@@ -97,17 +97,17 @@ describe('corpus normalization, BM25 search, form-line lookup, and offline packs
 
       const reloaded = new CorpusStore(dir, false);
       assert.ok(reloaded.findByCitation('IRS Pub. 535', 2026) !== null);
-      const s274 = reloaded.findByCitation('§274', 2026);
-      assert.ok(s274 !== null);
-      assert.ok(s274.title.includes('&'));
-      assert.ok(reloaded.getById(s274.id) !== null);
+      const s68 = reloaded.findByCitation('§68', 2026);
+      assert.ok(s68 !== null);
+      assert.ok(s68.title.includes('&'));
+      assert.ok(reloaded.getById(s68.id) !== null);
       assert.equal(reloaded.getById('missing-id'), null);
 
       const updated = reloaded.upsert({
-        ...s274,
+        ...s68,
         body: 'Updated strict substantiation text.',
       });
-      assert.notEqual(updated.sha256, s274.sha256);
+      assert.notEqual(updated.sha256, s68.sha256);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

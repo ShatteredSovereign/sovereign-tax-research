@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<uscDoc xmlns="http://xml.house.gov/schemas/uslm/1.0" identifier="/us/usc/t26">
+  <meta>
+    <docNumber>26</docNumber>
+    <docPublicationName>United States Code</docPublicationName>
+  </meta>
+  <main>
+    <title identifier="/us/usc/t26">
+      <num value="26">Title 26—</num>
+      <heading>INTERNAL REVENUE CODE</heading>
+      <section identifier="/us/usc/t26/s162">
+        <num value="162">§ 162.</num>
+        <heading>Trade or business expenses</heading>
+        <subsection identifier="/us/usc/t26/s162/a">
+          <num value="a">(a)</num>
+          <heading>In general</heading>
+          <content>
+            <p>There shall be allowed as a deduction all the ordinary and necessary expenses paid or incurred during the taxable year in carrying on any trade or business.</p>
+          </content>
+        </subsection>
+      </section>
+      <section identifier="/us/usc/t26/s179">
+        <num value="179">§ 179.</num>
+        <heading>Election to expense certain depreciable business assets</heading>
+        <content>
+          <p>A taxpayer may elect to treat the cost of any section 179 property as an expense which is not chargeable to capital account. Any cost so treated shall be allowed as a deduction for the taxable year in which the section 179 property is placed in service.</p>
+        </content>
+      </section>
+      <section identifier="/us/usc/t26/s199A">
+        <num value="199A">§ 199A.</num>
+        <heading>Qualified business income</heading>
+        <content>
+          <p>In the case of a taxpayer other than a corporation, there shall be allowed as a deduction for any taxable year an amount equal to the lesser of the combined qualified business income amount of the taxpayer or an amount equal to 20 percent of the excess of taxable income over net capital gain.</p>
+        </content>
+      </section>
+    </title>
+  </main>
+</uscDoc>

@@ -2,8 +2,8 @@
  * CLI command handlers for search, verify-memo, bookmark, carryforward, import-pack, and ui.
  */
 import { BookmarkStore } from '../bookmarks/index.ts';
-import { fail, readBoundedUtf8 } from '../core/index.ts';
-import { CorpusStore } from '../corpus/index.ts';
+import { assertInSet, assertTaxYear, fail, readBoundedUtf8 } from '../core/index.ts';
+import { CorpusStore, buildCorpusPack, type PackSourceKind } from '../corpus/index.ts';
 import { resolveModuleDataDir } from '../module-contract/index.ts';
 import { startTaxResearchServer } from '../ui/index.ts';
 import { verifyMemoCitations } from '../verifier/index.ts';
@@ -13,6 +13,7 @@ import { runPlaybookCommand } from './commands-positions.ts';
 const DEFAULT_TAX_YEAR = 2026;
 const DEFAULT_PRIOR_YEAR = 2025;
 const DEFAULT_UI_PORT = 4318;
+const PACK_SOURCES: ReadonlySet<PackSourceKind> = new Set(['uslm', 'ecfr', 'bundle']);
 
 type BookmarkHandler = (store: BookmarkStore, corpus: CorpusStore, args: ParsedArgs) => unknown;
 
@@ -61,6 +62,16 @@ const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, Co
   }],
   ['form-line', (args, dir) => new CorpusStore(dir).findForFormLine(reqFlag(args.flags, 'line'), optIntFlag(args.flags, 'year'))],
   ['import-pack', (args, dir) => new CorpusStore(dir).importPackFile(reqFlag(args.flags, 'file'))],
+  ['build-pack', (args) => {
+    const source = assertInSet(reqFlag(args.flags, 'source'), PACK_SOURCES, 'pack source');
+    const year = assertTaxYear(optIntFlag(args.flags, 'year') ?? DEFAULT_TAX_YEAR, 'year');
+    return buildCorpusPack({
+      source,
+      filePath: reqFlag(args.flags, 'file'),
+      outPath: reqFlag(args.flags, 'out'),
+      taxYear: year,
+    });
+  }],
   ['verify-memo', (args, dir) => {
     const fileFlag = args.flags.get('file');
     const memoText = fileFlag !== undefined ? readBoundedUtf8(fileFlag) : reqFlag(args.flags, 'text');

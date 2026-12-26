@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DLPSTEXTCLASS>
+  <DIV1 N="26" TYPE="TITLE">
+    <HEAD>Title 26 - Internal Revenue</HEAD>
+    <DIV5 N="1" TYPE="PART">
+      <HEAD>PART 1 - INCOME TAXES</HEAD>
+      <DIV8 N="§ 1.162-1" TYPE="SECTION">
+        <HEAD>§ 1.162-1 Business expenses.</HEAD>
+        <P>Business expenses deductible from gross income include the ordinary and necessary expenditures directly connected with or pertaining to the taxpayer's trade or business.</P>
+      </DIV8>
+      <DIV8 N="1.199A-5" TYPE="SECTION">
+        <HEAD>§ 1.199A-5 Specified service trades or businesses and the trade or business of performing services as an employee.</HEAD>
+        <P>This section provides guidance on specified service trades or businesses for purposes of section 199A, including the reputation-or-skill clause and de minimis rules.</P>
+      </DIV8>
+      <DIV8 N="§ 1.274-5T" TYPE="SECTION">
+        <HEAD>§ 1.274-5T Substantiation requirements (temporary).</HEAD>
+        <P>Section 274(d) and this section prescribe substantiation requirements for deductions claimed for traveling, gifts, and listed property.</P>
+      </DIV8>
+    </DIV5>
+  </DIV1>
+</DLPSTEXTCLASS>

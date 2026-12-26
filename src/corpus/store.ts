@@ -1,7 +1,7 @@
 /**
- * Primary-authority CorpusStore with deterministic BM25 index and atomic JSON persistence.
+ * Primary-authority CorpusStore with temporal lookup, SQLite/FTS5 persistence, and BM25 fallback.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, renameSync } from 'node:fs';
 import {
   assertInsideRoot,
   ensureSafeDir,
@@ -10,8 +10,25 @@ import {
   writeJsonAtomic,
 } from '../core/index.ts';
 import { Bm25Index, findAuthoritiesForFormLine } from './bm25.ts';
-import { buildAuthorityRecord, loadCorpusPackFile, parseCorpusPackJson, parseCorpusPackXml } from './importer.ts';
+import {
+  isDirectoryPack,
+  isLegacyCorpusVersion,
+  loadCorpusPackFile,
+  loadDirectoryPack,
+  loadIndexCache,
+  migratePersistedAuthority,
+  openSqliteIndex,
+  parseCorpusPackJson,
+  parseCorpusPackXml,
+  saveIndexCache,
+  streamNdjsonPack,
+  streamXmlPack,
+  type SqliteCorpusIndex,
+} from './corpus-backends.ts';
+import { DEFAULT_IMPORT_LIMITS } from './limits.ts';
 import { baseCitation, normalizeCitation } from './normalize.ts';
+import { appliesToTaxYear, compareApplicability } from './temporal.ts';
+import { buildAuthorityRecord } from './record.ts';
 import { SEED_AUTHORITIES } from './seed.ts';
 import type {
   AuthorityInput,
@@ -19,30 +36,53 @@ import type {
   CorpusImportReport,
   CorpusSearchOptions,
   CorpusSearchResult,
+  ImportLimits,
 } from './types.ts';
 
 const CORPUS_FILE = 'corpus.json';
+const SQLITE_FILE = 'corpus.sqlite';
 
 /** Versioned local primary-authority corpus store. */
 export class CorpusStore {
   private readonly records = new Map<string, AuthorityRecord>();
   private index: Bm25Index | null = null;
   private readonly filePath: string | null;
+  private readonly dataDir: string | null;
+  private readonly sqlite: SqliteCorpusIndex | null;
 
   constructor(dataDir?: string, includeSeed = true) {
     if (dataDir !== undefined) {
       const safeDir = ensureSafeDir(dataDir);
+      this.dataDir = safeDir;
       this.filePath = assertInsideRoot(safeDir, CORPUS_FILE);
-      if (existsSync(this.filePath)) {
-        this.loadFromDisk(this.filePath);
-      } else if (includeSeed) {
-        this.seedDefaults();
-        this.persist();
-      }
+      this.sqlite = openSqliteIndex(assertInsideRoot(safeDir, SQLITE_FILE));
+      this.loadPersisted(includeSeed);
     } else {
       this.filePath = null;
+      this.dataDir = null;
+      this.sqlite = null;
       if (includeSeed) this.seedDefaults();
     }
+  }
+
+  private loadSqliteRecords(): boolean {
+    if (this.sqlite === null) return false;
+    const loaded = this.sqlite.loadAll();
+    if (loaded.length === 0) return false;
+    for (const rec of loaded) this.records.set(rec.id, rec);
+    return true;
+  }
+
+  private loadPersisted(includeSeed: boolean): void {
+    if (this.loadSqliteRecords()) return;
+    if (this.filePath !== null && existsSync(this.filePath)) {
+      this.loadFromDisk(this.filePath);
+      this.persist();
+      return;
+    }
+    if (!includeSeed) return;
+    this.seedDefaults();
+    this.persist();
   }
 
   private seedDefaults(): void {
@@ -54,28 +94,45 @@ export class CorpusStore {
   }
 
   private loadFromDisk(path: string): void {
-    const raw = readBoundedUtf8(path);
-    const parsed = parseJsonSafe(raw) as { authorities?: unknown };
+    const raw = readBoundedUtf8(path, DEFAULT_IMPORT_LIMITS.maxFileBytes);
+    const parsed = parseJsonSafe(raw) as { version?: unknown; authorities?: unknown };
     const list = Array.isArray(parsed.authorities) ? parsed.authorities : [];
-    const loaded = parseCorpusPackJson(JSON.stringify(list));
-    for (const rec of loaded) {
-      this.records.set(rec.id, rec);
-    }
+    const loaded = isLegacyCorpusVersion(parsed.version)
+      ? list.map((item, idx) => migratePersistedAuthority(item, idx, DEFAULT_IMPORT_LIMITS.maxBodyLen))
+      : parseCorpusPackJson(JSON.stringify(list));
+    for (const rec of loaded) this.records.set(rec.id, rec);
     this.index = null;
+    if (this.dataDir !== null && isLegacyCorpusVersion(parsed.version)) {
+      renameSync(path, assertInsideRoot(this.dataDir, 'corpus.v1.json.bak'));
+    }
   }
 
   private persist(): void {
-    if (this.filePath === null) return;
-    writeJsonAtomic(this.filePath, {
-      version: 1,
-      authorities: this.listAll(),
-    });
+    if (this.dataDir === null) return;
+    if (this.sqlite !== null) this.sqlite.replaceAll(this.listAll());
+    if (this.sqlite === null && this.filePath !== null) {
+      writeJsonAtomic(this.filePath, { version: 2, authorities: this.listAll() });
+    }
+    this.persistIndex();
+  }
+
+  private persistIndex(): void {
+    if (this.dataDir === null || this.index === null) return;
+    saveIndexCache(this.dataDir, this.listAll(), this.index);
   }
 
   private ensureIndex(): Bm25Index {
-    if (this.index === null) {
-      this.index = new Bm25Index(this.listAll());
+    if (this.index !== null) return this.index;
+    const records = this.listAll();
+    if (this.dataDir !== null) {
+      const cached = loadIndexCache(this.dataDir, records);
+      if (cached !== null) {
+        this.index = cached;
+        return cached;
+      }
     }
+    this.index = new Bm25Index(records);
+    this.persistIndex();
     return this.index;
   }
 
@@ -89,35 +146,45 @@ export class CorpusStore {
   }
 
   /** Bulk upsert validated records and return import counts. */
-  upsertMany(records: readonly AuthorityRecord[], format: 'json' | 'xml' = 'json'): CorpusImportReport {
+  upsertMany(records: readonly AuthorityRecord[], format: CorpusImportReport['format'] = 'json'): CorpusImportReport {
     let imported = 0;
     let updated = 0;
     for (const rec of records) {
-      if (this.records.has(rec.id)) {
-        updated += 1;
-      } else {
-        imported += 1;
-      }
+      if (this.records.has(rec.id)) updated += 1;
+      else imported += 1;
       this.records.set(rec.id, rec);
     }
     this.index = null;
     this.persist();
-    return { imported, updated, totalAuthorities: this.records.size, format };
+    return {
+      imported, updated, failed: 0, truncated: false,
+      totalAuthorities: this.records.size, format, failures: [],
+    };
   }
 
   /** Import an offline JSON corpus pack string. */
-  importJsonPack(rawJson: string): CorpusImportReport {
-    return this.upsertMany(parseCorpusPackJson(rawJson), 'json');
+  importJsonPack(rawJson: string, limits?: Partial<ImportLimits>): CorpusImportReport {
+    return this.upsertMany(parseCorpusPackJson(rawJson, limits), 'json');
   }
 
   /** Import an offline XML corpus pack string. */
-  importXmlPack(rawXml: string): CorpusImportReport {
-    return this.upsertMany(parseCorpusPackXml(rawXml), 'xml');
+  importXmlPack(rawXml: string, limits?: Partial<ImportLimits>): CorpusImportReport {
+    return this.upsertMany(parseCorpusPackXml(rawXml, limits), 'xml');
   }
 
-  /** Import a local JSON or XML corpus pack file safely. */
-  importPackFile(filePath: string): CorpusImportReport {
-    const { format, records } = loadCorpusPackFile(filePath);
+  /** Import a local JSON, XML, NDJSON, or directory corpus pack. */
+  importPackFile(filePath: string, limits?: Partial<ImportLimits>): CorpusImportReport {
+    if (isDirectoryPack(filePath)) return this.upsertMany(loadDirectoryPack(filePath), 'ndjson');
+    const lower = filePath.toLowerCase();
+    if (lower.endsWith('.ndjson') || lower.endsWith('.jsonl')) {
+      const streamed = streamNdjsonPack(filePath, limits);
+      return this.upsertMany(streamed.records, 'ndjson');
+    }
+    if (lower.endsWith('.xml')) {
+      const streamed = streamXmlPack(filePath, limits);
+      return this.upsertMany(streamed.records, 'xml');
+    }
+    const { format, records } = loadCorpusPackFile(filePath, limits);
     return this.upsertMany(records, format);
   }
 
@@ -135,8 +202,9 @@ export class CorpusStore {
   findByCitation(citation: string, taxYear?: number): AuthorityRecord | null {
     const norm = normalizeCitation(citation);
     const base = baseCitation(norm);
-    const scoped = Array.from(this.records.values()).filter((r) => taxYear === undefined || r.taxYear === taxYear);
-    return scoped.find((r) => r.normalizedCitation === norm) ?? scoped.find((r) => r.normalizedCitation === base) ?? null;
+    const scoped = Array.from(this.records.values()).filter((r) => taxYear === undefined || appliesToTaxYear(r, taxYear));
+    const ranked = taxYear === undefined ? scoped : [...scoped].sort((a, b) => compareApplicability(a, b, taxYear));
+    return ranked.find((r) => r.normalizedCitation === norm) ?? ranked.find((r) => r.normalizedCitation === base) ?? null;
   }
 
   /** Find all tax-year versions of a citation in the corpus. */
@@ -146,8 +214,15 @@ export class CorpusStore {
     return this.listAll().filter((r) => r.normalizedCitation === norm || r.normalizedCitation === base);
   }
 
-  /** Search the corpus via BM25 + citation normalization. */
+  /** Search the corpus via SQLite FTS5 when available, otherwise BM25. */
   search(query: string, opts: CorpusSearchOptions = {}): CorpusSearchResult[] {
+    if (this.sqlite !== null) {
+      try {
+        return this.sqlite.search(query, this.records, opts);
+      } catch {
+        return this.ensureIndex().search(query, opts);
+      }
+    }
     return this.ensureIndex().search(query, opts);
   }
 

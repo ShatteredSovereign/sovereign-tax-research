@@ -15,7 +15,8 @@ Small and mid-sized CPA firms pay thousands of dollars per seat each year for le
 - **Multi-Partner Ownership Chain, Per-Partner Playbooks & Staff Debate (`src/positions/`)**: Three-layer resolution (`firm_mandatory` > `client_override` > `partner_playbook`), automatic Partner-Transfer Conflict Detection, threaded staff counter-citations with `needsReview` flags, immutable `supersede` history (never overwrites), and stale-guidance alerts on open returns.
 - **Client-Pinned Research Bookmarks & Next-Year Carryforward (`src/bookmarks/`)**: Pin authorities directly to a client file with preparer notes, carry forward permanent positions with automatic SHA-256 law-change alerts, and export deterministic IRC §6694 audit-defense workpapers (Markdown + JSON + SHA-256).
 - **Shared `entity-profile.json` (`sovereign.entity-profile.v1`)**: Read/write the Sovereign Suite workspace profile with canonical aliases, additive unknown-field preservation, symlink/traversal/file-as-parent/vault-path refusal, atomic temp-file + rename persistence, last-4 EIN/TIN and state-account masking, and `clientId`-scoped bookmarks and tax positions.
-- **Hardened Loopback Web UI (`str ui`) + Standalone CLI (`str`)**: Binds strictly to `127.0.0.1`, ephemeral `--port 0` by default, per-session auth token, CSRF Origin/Host checks, `POST /api/shutdown`, Dark Obsidian default + Crisp Paper-Light toggle, 4-pointed Crown emblem, `Ctrl+K` quick jump, Replay Tutorial walkthrough, Entity Profile Setup, Tax Authority Search, Citation Verification, and Position Memo workflows. Zero runtime dependencies and zero telemetry.
+- **Hardened Loopback Web UI (`str ui`) + Standalone CLI (`str`)**: Binds strictly to `127.0.0.1`, ephemeral `--port 0` by default, per-session auth token, CSRF Origin/Host checks, `POST /api/shutdown`, Dark Obsidian default + Crisp Paper-Light toggle, 4-pointed Crown emblem, `Ctrl+K` quick jump, Replay Tutorial walkthrough, Entity Profile Setup, Tax Authority Search, Citation Verification, Position Memo workflows, and a local License & Updates panel. Zero runtime dependencies and zero telemetry.
+- **Offline SOV1 license activation**: `str license status|activate|deactivate` verifies Ed25519 keys against the embedded Infinite Systems LLC public key (override with `--public-key-file` or `SOVEREIGN_LICENSE_PUBLIC_KEY`). Activation stores only the verified `SOV1...` token and non-PII claims in `license-activation.json`.
 
 ## Quick Start
 
@@ -28,6 +29,8 @@ npx str verify-memo --text "Relying on IRC §179 and LA R.S. 47:32." --year 2026
 npx str build-pack --source uslm --file title26.xml --out title26-pack --year 2026
 npx str import-pack --file title26-pack
 npx str ui --port 0 --no-open
+npx str license status
+npx str license activate SOV1...
 npx str check-update --from 0.0.0 --to 0.1.0
 npx str whats-new
 ```
@@ -43,7 +46,7 @@ npx str whats-new
 
 - The built-in corpus is a curated set of **reference summaries** for open audit years TY2022-TY2026. It is not official statutory, regulatory, or opinion text. Statutory, rate, and regulatory items are tagged `CPA REVIEW ITEM`.
 - Full Title 26 (IRC) and 26 CFR text requires downloading official OLRC USLM and eCFR XML and running `str build-pack`, then `str import-pack`. Download OLRC XML from `https://uscode.house.gov/download.html` (`download.shtml` returns 404). The pack builder streams Title 26 USLM (~55.9 MB) and eCFR Title 26 (~87.8 MB) XML and writes Spec B directory packs (chunked NDJSON + manifest) or a single NDJSON file. The importer streams NDJSON/JSONL, XML, and directory packs; checksum failures import zero records.
-- Persistence uses Node 24 `node:sqlite` with FTS5 when available, and falls back to JSON + BM25 otherwise. Existing `corpus.json` v1 installs are migrated; unmodified legacy Cohan and Rev. Proc. 2024-40 seed records are replaced, remaining legacy records and their SHA-256 hashes are kept, missing built-in seed records are merged by `id` (including Rev. Proc. 2025-32), and the v1 file is retained as `corpus.v1.json.bak`.
+- Requires Node.js `>=22.12.0`. Persistence uses `node:sqlite` with FTS5 when available, and falls back to JSON + BM25 otherwise. Existing `corpus.json` v1 installs are migrated; unmodified legacy Cohan and Rev. Proc. 2024-40 seed records are replaced, remaining legacy records and their SHA-256 hashes are kept, missing built-in seed records are merged by `id` (including Rev. Proc. 2025-32), and the v1 file is retained as `corpus.v1.json.bak`.
 - Displayed TY2025/TY2026 statutory dollar amounts come from the Finance statutory truth pack. OBBBA (P.L. 119-21) modified TY2025 amounts after Rev. Proc. 2024-40. CPA REVIEW ITEM.
 - Citation extraction covers IRC, Treasury Regulations, Rev. Rul./Proc., Notices, PLR/CCA/TAM, Circular 230, Tax Court and reporter cites, ASC/AU-C/AR-C, Louisiana, DC Code, and general state statute patterns. Citator flags (`modified`, `superseded`, `obsoleted`, `sunset_scheduled`) are research aids, not a commercial citator.
 

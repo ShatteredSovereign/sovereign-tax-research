@@ -35,6 +35,9 @@ const COMMAND_FLAGS: ReadonlyMap<string, FlagSpec> = new Map([
   ['playbook:alerts', spec(['client', ...DATA])],
   ['playbook:list', spec([...DATA])],
   ['ui', spec(['port', ...DATA], ['no-open'])],
+  ['license:status', spec(['public-key-file', 'as-of', ...DATA], ['json'])],
+  ['license:activate', spec(['key', 'file', 'license-file', 'public-key-file', ...DATA], ['json', 'stdin'])],
+  ['license:deactivate', spec([...DATA], ['json'])],
   ['check-update', spec(['from', 'to', 'changelog'], ['json'])],
   ['whats-new', spec(['state'], ['dismiss', 'json'])],
   ['feedback', spec([], ['json'])],
@@ -57,11 +60,13 @@ const MAX_POSITIONALS: ReadonlyMap<string, number> = new Map([
   ['search', Number.POSITIVE_INFINITY],
   ['bookmark', 2],
   ['playbook', 2],
+  ['license', 3],
 ]);
 
 function nestedCommandKey(cmd: string, sub: string | undefined): string | null {
   if (cmd === 'bookmark') return `bookmark:${sub ?? 'list'}`;
   if (cmd === 'playbook') return `playbook:${sub ?? 'list'}`;
+  if (cmd === 'license') return `license:${sub ?? 'status'}`;
   return null;
 }
 
@@ -105,6 +110,7 @@ export function assertCommandFlags(commandKey: string, flags: ReadonlyMap<string
 }
 
 function maxHelpPositionals(cmd: string): number {
+  if (cmd === 'license') return 3;
   return cmd === 'bookmark' || cmd === 'playbook' ? 2 : 1;
 }
 

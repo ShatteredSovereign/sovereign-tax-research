@@ -7,6 +7,13 @@ import type { TaxPosition } from '../positions/index.ts';
 import type { MaskedEntityProfile } from '../profile/index.ts';
 import { escapeHtml } from './brand.ts';
 
+export {
+  defaultLicenseView,
+  liveLicenseView,
+  renderLicensePanelHtml,
+  type DashboardLicenseView,
+} from './license-panel.ts';
+
 const MAX_READER_ITEMS = 8;
 const MAX_PANEL_ITEMS = 10;
 const SHA_PREVIEW_LEN = 16;

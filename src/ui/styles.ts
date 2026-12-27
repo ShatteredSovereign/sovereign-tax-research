@@ -40,6 +40,8 @@ const LAYOUT_CSS = [
   '.pill-ok { background: var(--emerald-soft); border-color: var(--emerald); color: var(--emerald); }',
   '.pill-warn { border-color: var(--danger); color: var(--danger); }',
   '.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--ink-muted); }',
+  '.hint { font-size: 12px; color: var(--ink-muted); margin: 8px 0 0; }',
+  '.hint.err { color: var(--danger); }',
   '.modal-backdrop { position: fixed; inset: 0; background: rgba(6, 6, 10, 0.72); display: none; align-items: center; justify-content: center; z-index: 50; }',
   '.modal-backdrop.open { display: flex; }',
   '.modal { background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 10px; padding: 18px; width: min(560px, 92vw); max-height: 80vh; overflow: auto; }',

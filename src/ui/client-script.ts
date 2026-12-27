@@ -4,6 +4,7 @@
  * and Replay Tutorial modal. Auth and CSRF tokens come from same-origin meta tags.
  */
 import type { TutorialStep } from '../module-contract/index.ts';
+import { LICENSE_CLIENT_SCRIPT } from './license-panel.ts';
 
 const THEME_AND_PALETTE_JS = `
   var root = document.documentElement;
@@ -152,6 +153,7 @@ export function renderClientScript(steps: readonly TutorialStep[]): string {
     '(function () {',
     THEME_AND_PALETTE_JS,
     WORKFLOW_JS,
+    LICENSE_CLIENT_SCRIPT,
     `  var tutorialSteps = ${stepsJson};`,
     "  var tutModal = document.getElementById('tutorial-modal');",
     "  var tutBody = document.getElementById('tutorial-body');",

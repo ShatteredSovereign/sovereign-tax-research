@@ -36,7 +36,8 @@
       "src/cli/support-info-cli.ts",
       "src/cli/ui-launch.ts",
       "src/cli/browser-open.ts",
-      "src/cli/meta-commands.ts"
+      "src/cli/meta-commands.ts",
+      "src/cli/license-command.ts"
     ]
   }
 }

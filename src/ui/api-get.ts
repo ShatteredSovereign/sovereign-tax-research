@@ -2,6 +2,7 @@
  * Authenticated GET handlers for the loopback Tax Research UI.
  */
 import type { ServerResponse } from 'node:http';
+import { join } from 'node:path';
 import type { BookmarkStore, ClientBookmark } from '../bookmarks/index.ts';
 import type { CorpusStore } from '../corpus/index.ts';
 import type { PositionStore, TaxPosition } from '../positions/index.ts';
@@ -10,6 +11,8 @@ import {
   maskEntityProfile,
   resolveActiveClientId,
 } from '../profile/index.ts';
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
+import { handleLicenseDelete, handleLicenseGet } from './license-routes.ts';
 import { sendJson } from './http.ts';
 
 /** Keep bookmarks that belong to the active client. Empty clientId returns none. */
@@ -34,6 +37,8 @@ export interface UiStores {
   readonly bookmarks: BookmarkStore;
   readonly positions: PositionStore;
   readonly workspaceRoot: string;
+  readonly dataDir: string;
+  readonly licensePublicKey: string | null;
 }
 
 function parseOptYear(raw: string | null): { taxYear?: number } {
@@ -87,8 +92,33 @@ const GET_HANDLERS: ReadonlyMap<string, (url: URL, stores: UiStores) => unknown>
   ['/api/positions', (u, s) => positionsPayload(s, u)],
 ]);
 
+/** Default module data directory when the server is started without an explicit path. */
+export function defaultUiDataDir(dataDir: string | undefined, workspaceRoot: string): string {
+  return dataDir ?? join(workspaceRoot, 'tax-research');
+}
+
+/** Resolve the UI verification key without reading process environment. */
+export function resolveUiLicensePublicKey(override: string | null | undefined): string | null {
+  if (override !== undefined) return override;
+  return resolveLicensePublicKey();
+}
+
+function licenseGet(url: URL, res: ServerResponse, stores: UiStores): boolean {
+  if (url.pathname !== '/api/license') return false;
+  handleLicenseGet(res, { dataDir: stores.dataDir, licensePublicKey: stores.licensePublicKey });
+  return true;
+}
+
+/** Handle an authenticated DELETE API route. Returns false when the path is unknown. */
+export function handleApiDelete(url: URL, res: ServerResponse, stores: UiStores): boolean {
+  if (url.pathname !== '/api/license') return false;
+  handleLicenseDelete(res, { dataDir: stores.dataDir, licensePublicKey: stores.licensePublicKey });
+  return true;
+}
+
 /** Handle an authenticated GET API route. Returns false when the path is unknown. */
 export function handleApiGet(url: URL, res: ServerResponse, stores: UiStores): boolean {
+  if (licenseGet(url, res, stores)) return true;
   const fn = GET_HANDLERS.get(url.pathname);
   if (fn === undefined) return false;
   sendJson(res, HTTP_OK, fn(url, stores));

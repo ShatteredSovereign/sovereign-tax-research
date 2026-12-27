@@ -45,6 +45,7 @@ function recordExtras(input: AuthorityInput): {
   citatorNotes: string | null;
   crossLinks: string[];
   formLines: string[];
+  verifiedSubsections: string[];
   id: string | undefined;
   cpaReviewRequired: boolean;
 } {
@@ -57,6 +58,7 @@ function recordExtras(input: AuthorityInput): {
     citatorNotes: optionalNote(input.citatorNotes),
     crossLinks: (input.crossLinks ?? []).map((c) => normalizeCitation(c)).filter((c) => c.length > 0),
     formLines: (input.formLines ?? []).map((f) => normalizeFormLine(f)).filter((f) => f.length > 0),
+    verifiedSubsections: (input.verifiedSubsections ?? []).map((c) => normalizeCitation(c)).filter((c) => c.length > 0),
     id,
     cpaReviewRequired: input.cpaReviewRequired ?? contentKind !== 'official_text',
   };
@@ -88,6 +90,7 @@ export function buildAuthorityRecord(
   const citatorNotes = extras.citatorNotes;
   const crossLinks = extras.crossLinks;
   const formLines = extras.formLines;
+  const verifiedSubsections = extras.verifiedSubsections;
   const id = extras.id ?? makeDeterministicId(jurisdiction, normalizedCitation, taxYear);
   const cpaReviewRequired = extras.cpaReviewRequired;
   const temporal = temporalFields(input, { kind, normalizedCitation, effectiveTo, taxYear });
@@ -96,7 +99,7 @@ export function buildAuthorityRecord(
   );
   return withBindingMetadata({
     id, kind, citation, normalizedCitation, jurisdiction, taxYear, effectiveFrom, effectiveTo,
-    sha256, title, body, crossLinks, formLines, citatorStatus, supersededBy, citatorNotes,
+    sha256, title, body, crossLinks, formLines, verifiedSubsections, citatorStatus, supersededBy, citatorNotes,
     contentKind, cpaReviewRequired, ...temporal,
   });
 }

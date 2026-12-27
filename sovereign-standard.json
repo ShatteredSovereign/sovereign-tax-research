@@ -21,7 +21,11 @@
       "src/cli/commands.ts",
       "src/cli/commands-positions.ts",
       "src/cli/check-update.ts",
-      "src/cli/update-notice.ts"
+      "src/cli/update-notice.ts",
+      "src/cli/flags.ts",
+      "src/cli/whats-new-cli.ts",
+      "src/cli/billing-cli.ts",
+      "src/cli/support-info-cli.ts"
     ]
   }
 }

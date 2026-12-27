@@ -93,6 +93,7 @@ export interface AuthorityInput {
   readonly body: string;
   readonly crossLinks?: readonly string[];
   readonly formLines?: readonly string[];
+  readonly verifiedSubsections?: readonly string[];
   readonly citatorStatus?: CitatorStatus;
   readonly supersededBy?: string | null;
   readonly citatorNotes?: string | null;
@@ -119,6 +120,7 @@ export interface AuthorityRecord {
   readonly body: string;
   readonly crossLinks: readonly string[];
   readonly formLines: readonly string[];
+  readonly verifiedSubsections: readonly string[];
   readonly citatorStatus: CitatorStatus;
   readonly supersededBy: string | null;
   readonly citatorNotes: string | null;
@@ -128,7 +130,7 @@ export interface AuthorityRecord {
   readonly effectiveFromTaxYear: number | null;
   readonly effectiveToTaxYear: number | null;
   readonly snapshotDate: string | null;
-  readonly bindingClass: 'binding' | 'non_binding';
+  readonly bindingClass: AuthorityBindingClass;
   readonly bindingLabel: string | null;
 }
 
@@ -199,7 +201,7 @@ export function isCitatorStatus(value: string): value is CitatorStatus {
 }
 
 /** Whether a cited authority is binding law or non-binding guidance. */
-export type AuthorityBindingClass = 'binding' | 'non_binding';
+export type AuthorityBindingClass = 'binding' | 'binding_in_circuit' | 'non_binding';
 
 /** Display label for IRS Publications. */
 export const IRS_PUB_NON_BINDING_LABEL = 'Non-binding administrative guidance';
@@ -207,27 +209,65 @@ export const IRS_PUB_NON_BINDING_LABEL = 'Non-binding administrative guidance';
 /** Display label for IRC sections and Treasury Regulations. */
 export const BINDING_AUTHORITY_LABEL = 'Binding primary authority';
 
-const BINDING_KINDS: ReadonlySet<AuthorityKind> = new Set(['irc_section', 'treasury_reg', 'state_statute']);
+/** Display label for Supreme Court opinions. */
+export const BINDING_NATIONWIDE_LABEL = 'Binding nationwide';
+
+/** Display label for Federal Circuit / appellate opinions. */
+export const BINDING_IN_CIRCUIT_LABEL = 'Binding in circuit';
+
+/** Display label for proposed Treasury Regulations (Spec B §4.3). */
+export const PROPOSED_REG_LABEL = 'Proposed regulation; not final.';
+
+const BINDING_KINDS: ReadonlySet<AuthorityKind> = new Set([
+  'irc_section', 'treasury_reg', 'state_statute', 'supreme_court',
+]);
+
+function citationOf(rec: { readonly citation?: string; readonly normalizedCitation?: string }): string {
+  return rec.normalizedCitation ?? rec.citation ?? '';
+}
+
+/** True when a citation is a proposed, non-final Treasury Regulation. */
+export function isProposedTreasuryReg(citation: string): boolean {
+  return /^Prop\. Treas\. Reg\./i.test(citation.trim());
+}
 
 /** Classify an authority kind as binding law or non-binding guidance. */
-export function authorityBindingClass(kind: AuthorityKind): AuthorityBindingClass {
+export function authorityBindingClass(kind: AuthorityKind, citation = ''): AuthorityBindingClass {
+  if (kind === 'treasury_reg' && isProposedTreasuryReg(citation)) return 'non_binding';
+  if (kind === 'federal_appellate') return 'binding_in_circuit';
   return BINDING_KINDS.has(kind) ? 'binding' : 'non_binding';
 }
 
-/** Human-readable binding label for IRC, Treasury Regulations, and IRS Publications. */
-export function authorityBindingLabel(kind: AuthorityKind): string | null {
-  if (kind === 'irs_pub') return IRS_PUB_NON_BINDING_LABEL;
-  if (kind === 'irc_section' || kind === 'treasury_reg') return BINDING_AUTHORITY_LABEL;
+function treasuryBindingLabel(citation: string): string {
+  return isProposedTreasuryReg(citation) ? PROPOSED_REG_LABEL : BINDING_AUTHORITY_LABEL;
+}
+
+function courtBindingLabel(kind: AuthorityKind): string | null {
+  if (kind === 'supreme_court') return BINDING_NATIONWIDE_LABEL;
+  if (kind === 'federal_appellate') return BINDING_IN_CIRCUIT_LABEL;
   return null;
 }
 
+/** Human-readable binding label for statutes, regulations, courts, and IRS Publications. */
+export function authorityBindingLabel(kind: AuthorityKind, citation = ''): string | null {
+  if (kind === 'irs_pub') return IRS_PUB_NON_BINDING_LABEL;
+  if (kind === 'irc_section') return BINDING_AUTHORITY_LABEL;
+  if (kind === 'treasury_reg') return treasuryBindingLabel(citation);
+  return courtBindingLabel(kind);
+}
+
 /** Attach derived binding metadata without changing the stored content hash. */
-export function withBindingMetadata<T extends { readonly kind: AuthorityKind }>(
+export function withBindingMetadata<T extends {
+  readonly kind: AuthorityKind;
+  readonly citation?: string;
+  readonly normalizedCitation?: string;
+}>(
   rec: T,
 ): T & { readonly bindingClass: AuthorityBindingClass; readonly bindingLabel: string | null } {
+  const citation = citationOf(rec);
   return {
     ...rec,
-    bindingClass: authorityBindingClass(rec.kind),
-    bindingLabel: authorityBindingLabel(rec.kind),
+    bindingClass: authorityBindingClass(rec.kind, citation),
+    bindingLabel: authorityBindingLabel(rec.kind, citation),
   };
 }

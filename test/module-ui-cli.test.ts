@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { runCli } from '../src/cli/main.ts';
-import { checkNpmUpdate, compareSemverCore } from '../src/cli/check-update.ts';
+import { compareSemver } from '../src/changelog/parse.ts';
 import { buildAgeHintLine } from '../src/cli/update-notice.ts';
 import {
   SOVEREIGN_MODULE_CONTRACT,
@@ -91,7 +91,7 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
 
   it('executes CLI commands, offline >90d age hint, and manual check-update', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-cli-'));
-    const run = async (argv: string[], opts: { isStderrTty?: boolean; now?: Date; fetchImpl?: Parameters<typeof checkNpmUpdate>[2] } = {}) => {
+    const run = async (argv: string[], opts: { isStderrTty?: boolean; now?: Date } = {}) => {
       let out = '';
       let err = '';
       const code = await runCli(argv, {
@@ -100,7 +100,6 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
         isStderrTty: opts.isStderrTty ?? false,
         env: {},
         ...(opts.now !== undefined ? { now: opts.now } : {}),
-        ...(opts.fetchImpl !== undefined ? { fetchImpl: opts.fetchImpl } : {}),
       });
       return { code, out, err };
     };
@@ -140,7 +139,7 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
       assert.equal((await run(['playbook', 'resolve', '--client', 'c1', '--data-dir', dir])).code, 0);
       assert.equal((await run(['playbook', 'alerts', '--data-dir', dir])).code, 0);
       assert.equal((await run(['playbook', 'list', '--data-dir', dir])).code, 0);
-      assert.equal((await run(['unknown-cmd', '--data-dir', dir])).code, 1);
+      assert.equal((await run(['unknown-cmd', '--data-dir', dir])).code, 2);
 
       // Age hint emitted only on interactive TTY stderr when >90 days old
       const oldNow = new Date('2027-06-01T00:00:00Z');
@@ -155,17 +154,11 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
         isStderrTty: true, argv: [], env: { CI: 'true' },
       }), null);
 
-      // Manual check-update
-      assert.equal(compareSemverCore('0.1.0', '0.2.0') > 0, true);
-      const upd = await run(['check-update'], {
-        fetchImpl: () => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ version: '0.2.0' })) }),
-      });
+      assert.equal(compareSemver('0.2.0', '0.1.0') > 0, true);
+      const upd = await run(['check-update', '--from', '0.0.0', '--to', '0.1.0']);
       assert.equal(upd.code, 0);
-      assert.ok(upd.out.includes('update-available'));
-      const unpub = await checkNpmUpdate('sovereign-tax-research', '0.1.0', () => Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('') }));
-      assert.equal(unpub.status, 'unpublished');
-      const errUpd = await checkNpmUpdate('sovereign-tax-research', '0.1.0', () => Promise.reject(new Error('offline')));
-      assert.equal(errUpd.status, 'error');
+      assert.ok(upd.out.includes("What's New"));
+      assert.ok(upd.out.includes('Features'));
     } finally {
       removeTempDir(dir);
     }

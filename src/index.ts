@@ -106,6 +106,17 @@ export {
   type WorkpaperPacket,
 } from './bookmarks/index.ts';
 export {
+  changelogDeltaHasNotes,
+  computeChangelogDelta,
+  formatChangelogDelta,
+  markVersionSeen,
+  parseChangelogMarkdown,
+  readLastSeenVersion,
+  shouldShowWhatsNew,
+  type ChangelogDelta,
+  type ChangelogRelease,
+} from './changelog/index.ts';
+export {
   SOVEREIGN_DARK_TOKENS,
   SOVEREIGN_LIGHT_TOKENS,
   escapeHtml,

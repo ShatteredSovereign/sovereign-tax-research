@@ -3,6 +3,7 @@
  */
 import { POST_PUB_535_YEARS, seedBody } from './seed-expand.ts';
 import type { SeedTemplate } from './seed-expand.ts';
+import { oasdiWageBaseSentence } from './statutory-figures.ts';
 
 function pub(spec: {
   slug: string;
@@ -23,7 +24,7 @@ function pub(spec: {
 export const SEED_PUBS: readonly SeedTemplate[] = [
   pub({ slug: 'pub-15', citation: 'IRS Pub. 15', title: 'Employer Tax Guide (Circular E)', extra: { formLines: ['941:L1', 'W2:L1'] }, paragraphs: [
     'Publication 15 (Circular E) is the IRS employer guide to withholding, depositing, and reporting federal income tax, social security, and Medicare tax, and to FUTA. It is updated annually.',
-    'Use the publication year matching the payroll year. Pub 15-T supplies the computational withholding methods.',
+    `Use the publication year matching the payroll year. Pub 15-T supplies the computational withholding methods. ${oasdiWageBaseSentence()}`,
   ] }),
   pub({ slug: 'pub-15t', citation: 'IRS Pub. 15-T', title: 'Federal Income Tax Withholding Methods', extra: { formLines: ['W4:L1'] }, paragraphs: [
     'Publication 15-T provides the percentage-method and wage-bracket withholding methods for use with Form W-4, including the 2020-and-later Form W-4 steps.',

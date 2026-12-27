@@ -4,6 +4,7 @@
  */
 import { ircSeed } from './seed-expand.ts';
 import type { SeedTemplate } from './seed-expand.ts';
+import { section179LimitSentence } from './statutory-figures.ts';
 
 /** IRC templates covering §§162 through 280A high-frequency practice sections. */
 export const SEED_IRC_A: readonly SeedTemplate[] = [
@@ -40,14 +41,17 @@ export const SEED_IRC_A: readonly SeedTemplate[] = [
       'Listed property, ADS elections, and real-property recovery periods (27.5-year residential rental and 39-year nonresidential real property) are determined under section 168 together with section 168(i) conventions. Confirm bonus percentages and phase-down for the placed-in-service year.',
     ],
     crossLinks: ['IRC §179', 'IRC §167', 'IRS Pub. 946'], formLines: ['4562:L19', '4562:L14'],
+    extra: { verifiedSubsections: ['IRC §168(k)'] },
   }),
   ircSeed({
     slug: 'irc-179', section: '179', from: '1958-01-01', title: 'Election to expense certain depreciable business assets',
     paragraphs: [
       'Section 179 permits a taxpayer to elect to expense the cost of qualifying section 179 property placed in service during the year, subject to a dollar limitation, an investment-based phaseout, and a taxable-income limitation. Unused amounts caused by the taxable-income limit carry forward.',
       'Dollar and investment thresholds are inflation-adjusted. Use the inflation-adjustment Revenue Procedure for the research year rather than a prior-year cap. Sport-utility vehicle limits and qualified real property rules are statutory and year-sensitive.',
+      section179LimitSentence(),
     ],
     crossLinks: ['IRC §168', 'Rev. Proc. 2024-40', 'Rev. Proc. 2025-32'], formLines: ['4562:L12', '1040-SCH-C:L13'],
+    extra: { verifiedSubsections: ['IRC §179(b)(1)', 'IRC §179(b)(2)'] },
   }),
   ircSeed({
     slug: 'irc-199a', section: '199A', from: '2018-01-01', title: 'Qualified business income deduction',
@@ -57,6 +61,7 @@ export const SEED_IRC_A: readonly SeedTemplate[] = [
       'Aggregation, SSTB de minimis rules, and the treatment of the deduction on Forms 8995 and 8995-A are regulation-driven. Confirm whether later legislation altered sunset or computational rules for the research year.',
     ],
     crossLinks: ['Treas. Reg. §1.199A-1', 'Treas. Reg. §1.199A-5'], formLines: ['1040:L13', '8995:L15', '8995A:L1'],
+    extra: { verifiedSubsections: ['IRC §199A(d)(2)'] },
   }),
   ircSeed({
     slug: 'irc-263a', section: '263A', from: '1986-01-01', title: 'Uniform capitalization rules',

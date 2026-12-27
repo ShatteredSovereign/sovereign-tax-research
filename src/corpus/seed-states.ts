@@ -4,7 +4,7 @@
  * CPA REVIEW ITEM.
  */
 import { LA_FLAT_RATE_YEARS, seedBody, type SeedTemplate } from './seed-expand.ts';
-import { louisianaAct11Sentence } from './statutory-figures.ts';
+import { louisianaAct11Sentence, louisianaSalesTaxSentence, louisianaWithholdingSentence } from './statutory-figures.ts';
 
 const LA_ACT11_START_YEAR = 2025;
 const LA_ACT11_INDEX_YEAR = 2026;
@@ -62,5 +62,36 @@ export const SEED_STATES: readonly SeedTemplate[] = [
       'Confirm current brackets and standard deduction against the D.C. Code and OTR instructions for the year. CPA REVIEW ITEM.',
     ]),
     formLines: ['DC-D40:L1'],
+  },
+  {
+    slug: 'rs-47-302', kind: 'state_statute', citation: 'LA R.S. 47:302', jurisdiction: 'LA',
+    effectiveFrom: '2022-01-01', effectiveTo: null,
+    title: 'Louisiana state sales tax imposition (Act 11 rate schedule)',
+    body: seedBody([
+      'Louisiana R.S. 47:302 imposes the state sales tax. Act 11 and related 2024 legislation set the state rate schedule used with local sales taxes.',
+      `${louisianaSalesTaxSentence()} CPA REVIEW ITEM.`,
+    ]),
+    crossLinks: ['LA R.S. 47:306'], formLines: ['LA-R-1029:L1'],
+  },
+  {
+    slug: 'rs-47-306', kind: 'state_statute', citation: 'LA R.S. 47:306', jurisdiction: 'LA',
+    effectiveFrom: '2022-01-01', effectiveTo: null,
+    title: 'Louisiana sales tax returns and vendor compensation',
+    body: seedBody([
+      'Louisiana R.S. 47:306 governs sales-tax returns and the dealer/vendor compensation allowance for timely filed and paid returns.',
+      `${louisianaSalesTaxSentence()} CPA REVIEW ITEM.`,
+    ]),
+    crossLinks: ['LA R.S. 47:302'], formLines: ['LA-R-1029:L1'],
+  },
+  {
+    slug: 'rs-47-112', kind: 'state_statute', citation: 'LA R.S. 47:112', jurisdiction: 'LA',
+    years: LA_FLAT_RATE_YEARS, effectiveFrom: '2025-01-01', effectiveTo: null,
+    temporalScope: 'standing', effectiveFromTaxYear: LA_ACT11_START_YEAR, effectiveToTaxYear: null,
+    title: 'Louisiana income tax withholding — flat rate',
+    body: seedBody([
+      'Louisiana R.S. 47:112 requires employers to withhold Louisiana income tax from wages. For periods beginning on or after January 1, 2025, withholding follows the Act 11 flat-rate regime.',
+      `${louisianaWithholdingSentence()} Confirm LDR withholding tables for the payroll year. CPA REVIEW ITEM.`,
+    ]),
+    crossLinks: ['LA R.S. 47:32'], formLines: ['LA-L1:L1'],
   },
 ];

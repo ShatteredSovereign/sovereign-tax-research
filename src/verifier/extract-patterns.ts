@@ -10,6 +10,7 @@ export interface PatternSpec {
 
 /** Ordered citation patterns; earlier patterns win overlapping spans. */
 export const CITATION_PATTERNS: readonly PatternSpec[] = [
+  { re: /\b(?:Prop(?:osed)?\.?)\s+(?:26\s*C\.?F\.?R\.?|Treas(?:ury)?\.?\s*Reg(?:s|ulation)?\.?)\s*§?\s*[0-9]{1,3}\.[0-9]{1,4}[a-z0-9()]{0,12}-[0-9]{1,3}[a-z]?(?:\([a-z0-9]{1,6}\)){0,4}/gi },
   { re: /\b(?:26\s*C\.?F\.?R\.?|Treas(?:ury)?\.?\s*Reg(?:s|ulation)?\.?)\s*§?\s*[0-9]{1,3}\.[0-9]{1,4}[a-z0-9()]{0,12}-[0-9]{1,3}[a-z]?(?:\([a-z0-9]{1,6}\)){0,4}/gi },
   { re: /\b(?:Circular\s*230|31\s*C\.?F\.?R\.?)\s*§?\s*10\.[0-9]{1,2}\b/gi },
   { re: /\b(?:26\s*U\.?S\.?C\.?A?\.?|I\.?R\.?C\.?|Sec(?:tion)?\.?)\s*§?\s*[0-9]{1,5}[a-z]?(?:\([a-z0-9]{1,6}\)){0,4}/gi },

@@ -5,6 +5,8 @@
 import { ircSeed, seedBody } from './seed-expand.ts';
 import type { SeedTemplate } from './seed-expand.ts';
 
+export { SEED_IRC_D } from './seed-irc-d.ts';
+
 /** IRC templates covering §§1031 through 7216. */
 export const SEED_IRC_C: readonly SeedTemplate[] = [
   ircSeed({

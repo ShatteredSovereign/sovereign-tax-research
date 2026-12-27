@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { BookmarkStore } from '../src/bookmarks/index.ts';
 import { optIntFlag, parseArgs, reqFlag } from '../src/cli/args.ts';
-import { checkNpmUpdate, compareSemverCore } from '../src/cli/check-update.ts';
+import { computeChangelogDelta } from '../src/changelog/delta.ts';
 import { runCli } from '../src/cli/main.ts';
 import { buildAgeDays, buildAgeHintLine, parseIsoDateUtc } from '../src/cli/update-notice.ts';
 import { assertInSet, assertNonEmptyText, assertPositiveInt, assertTaxYear, canonicalJson, readBoundedUtf8 } from '../src/core/index.ts';
@@ -15,7 +15,7 @@ import { renderDashboardHtml } from '../src/ui/index.ts';
 import { removeTempDir } from './temp-dir.ts';
 
 describe('branch coverage for CLI, importer, validation, and UI rendering', () => {
-  it('covers CLI arg parsing, check-update edge statuses, and update-notice edge cases', async () => {
+  it('covers CLI arg parsing, check-update edge statuses, and update-notice edge cases', () => {
     const parsed = parseArgs(['search', '--year=2026', '--verbose', '--query', 'IRC 179']);
     assert.equal(parsed.flags.get('year'), '2026');
     assert.equal(parsed.flags.get('verbose'), 'true');
@@ -24,17 +24,10 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
     assert.throws(() => reqFlag(parsed.flags, 'missing'), /Missing required flag/);
     assert.throws(() => optIntFlag(new Map([['n', 'abc']]), 'n'), /must be an integer/);
 
-    assert.equal(compareSemverCore('bad', '0.2.0'), 0);
-    assert.equal(compareSemverCore('0.1.0', '0.1.0'), 0);
-    const upToDate = await checkNpmUpdate('sovereign-tax-research', '0.1.0', () =>
-      Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ version: '0.1.0' })) }));
-    assert.equal(upToDate.status, 'up-to-date');
-    const badJson = await checkNpmUpdate('sovereign-tax-research', '0.1.0', () =>
-      Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({})) }));
-    assert.equal(badJson.status, 'error');
-    const http500 = await checkNpmUpdate('sovereign-tax-research', '0.1.0', () =>
-      Promise.resolve({ ok: false, status: 500, text: () => Promise.resolve('') }));
-    assert.equal(http500.status, 'error');
+    const empty = computeChangelogDelta('not a changelog', 'bad', '0.1.0');
+    assert.equal(empty.releases.length, 0);
+    const same = computeChangelogDelta('## [0.1.0] - 2026-12-26\n\n### Features\n\n- Initial.\n', '0.1.0', '0.1.0');
+    assert.equal(same.features.length, 0);
 
     assert.equal(parseIsoDateUtc('not-a-date'), null);
     assert.equal(parseIsoDateUtc('2026-02-30'), null);
@@ -71,7 +64,7 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
         body: 'Prior year section 179 rules.',
       }]));
       assert.equal((await run(['import-pack', '--file', packPath, '--data-dir', dir])).code, 0);
-      assert.equal((await run(['build-pack', '--source', 'nope', '--file', packPath, '--out', join(dir, 'x.ndjson'), '--data-dir', dir])).code, 1);
+      assert.equal((await run(['build-pack', '--source', 'nope', '--file', packPath, '--out', join(dir, 'x.ndjson'), '--data-dir', dir])).code, 2);
       const uslm = join(dir, 'mini-uslm.xml');
       writeFileSync(uslm, '<uscDoc identifier="/us/usc/t26"><section identifier="/us/usc/t26/s61"><num>61</num><heading>Gross income defined</heading><content><p>Gross income means all income from whatever source derived.</p></content></section></uscDoc>');
       assert.equal((await run(['build-pack', '--source', 'uslm', '--file', uslm, '--out', join(dir, 'usc.ndjson'), '--year', '2026', '--data-dir', dir])).code, 0);
@@ -80,8 +73,8 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
         '--note', '2025 election', '--by', 'tyler', '--data-dir', dir,
       ])).code, 0);
       assert.equal((await run(['carryforward', '--from', '2025', '--to', '2026', '--data-dir', dir])).code, 0);
-      assert.equal((await run(['bookmark', 'bogus', '--data-dir', dir])).code, 1);
-      assert.equal((await run(['playbook', 'bogus', '--data-dir', dir])).code, 1);
+      assert.equal((await run(['bookmark', 'bogus', '--data-dir', dir])).code, 2);
+      assert.equal((await run(['playbook', 'bogus', '--data-dir', dir])).code, 2);
       const memoFile = join(dir, 'memo.txt');
       writeFileSync(memoFile, 'Relying on IRC §179 for 2026.');
       assert.equal((await run(['verify-memo', '--file', memoFile, '--year', '2026', '--data-dir', dir])).code, 0);

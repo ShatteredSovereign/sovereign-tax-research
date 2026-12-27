@@ -12,6 +12,9 @@ import {
   readLicenseKeyFile,
   type SupportInfoOptions,
 } from '../support/support-info.ts';
+import { parseArgs } from './args.ts';
+import { assertCommandFlags } from './flags.ts';
+import { failUsage } from '../core/errors.ts';
 
 export const SUPPORT_INFO_COMMAND = 'support-info';
 export const SUPPORT_INFO_HELP =
@@ -30,11 +33,20 @@ function readFlagFile(argv: readonly string[], flag: string): string | undefined
 function flagValue(argv: readonly string[], flag: string): string | undefined {
   const idx = argv.indexOf(flag);
   const value = idx >= 0 ? argv[idx + 1] : undefined;
-  return value === undefined || value.startsWith('--') ? undefined : value;
+  return value === undefined || value.startsWith('-') ? undefined : value;
+}
+
+function assertMetaArgv(command: string, argv: readonly string[]): void {
+  const parsed = parseArgs(argv);
+  if (parsed.positionals.length > 0) {
+    failUsage(`Unexpected argument: ${parsed.positionals[0] ?? ''}`);
+  }
+  assertCommandFlags(command, parsed.flags);
 }
 
 /** Renders the command output for the given arguments (arguments after `support-info`). */
 export function renderSupportInfoCommand(argv: readonly string[], options: SupportInfoCliOptions): string {
+  assertMetaArgv('support-info', argv);
   const licenseKey = readFlagFile(argv, '--license-file');
   const publicKey = readFlagFile(argv, '--public-key-file');
   const infoOptions: SupportInfoOptions = {

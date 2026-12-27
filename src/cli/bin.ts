@@ -4,10 +4,15 @@
  */
 import { runCli } from './main.ts';
 
-const exitCode = await runCli(process.argv.slice(2), {
-  stdout: (t) => { process.stdout.write(t); },
-  stderr: (t) => { process.stderr.write(t); },
-  isStderrTty: process.stderr.isTTY ? true : false,
-  env: process.env,
-});
-process.exitCode = exitCode;
+try {
+  const exitCode = await runCli(process.argv.slice(2), {
+    stdout: (t) => { process.stdout.write(t); },
+    stderr: (t) => { process.stderr.write(t); },
+    isStderrTty: process.stderr.isTTY ? true : false,
+    env: process.env,
+  });
+  process.exitCode = exitCode;
+} catch (err) {
+  process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.exitCode = 1;
+}

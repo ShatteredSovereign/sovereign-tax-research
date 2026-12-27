@@ -14,6 +14,9 @@ import {
   readLicenseKeyFile,
   type SupportInfoOptions,
 } from '../support/support-info.ts';
+import { parseArgs } from './args.ts';
+import { assertCommandFlags } from './flags.ts';
+import { failUsage } from '../core/errors.ts';
 
 export const BILLING_COMMAND = 'billing';
 export const BILLING_HELP =
@@ -34,7 +37,13 @@ export interface ParsedBillingFlags {
 function flagValue(argv: readonly string[], flag: string): string | undefined {
   const idx = argv.indexOf(flag);
   const value = idx >= 0 ? argv[idx + 1] : undefined;
-  return value === undefined || value.startsWith('--') ? undefined : value;
+  return value === undefined || value.startsWith('-') ? undefined : value;
+}
+
+function assertBillingArgv(argv: readonly string[]): void {
+  const parsed = parseArgs(argv);
+  if (parsed.positionals.length > 0) failUsage(`Unexpected argument: ${parsed.positionals[0] ?? ''}`);
+  assertCommandFlags('billing', parsed.flags);
 }
 
 function readFlagFile(argv: readonly string[], flag: string): string | undefined {
@@ -49,6 +58,7 @@ export function isBillingRequest(argv: readonly string[]): boolean {
 
 /** Renders the billing command output for arguments after `billing`. */
 export function renderBillingCommand(argv: readonly string[], options: BillingCliOptions): string {
+  assertBillingArgv(argv);
   const licenseKey = readFlagFile(argv, '--license-file');
   const publicKey = readFlagFile(argv, '--public-key-file');
   const infoOptions: SupportInfoOptions = {

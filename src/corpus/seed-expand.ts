@@ -131,6 +131,7 @@ function optionalSeedFields(template: SeedTemplate): Partial<AuthorityInput> {
     ...(template.citatorStatus !== undefined ? { citatorStatus: template.citatorStatus } : {}),
     ...(template.supersededBy !== undefined ? { supersededBy: template.supersededBy } : {}),
     ...(template.citatorNotes !== undefined ? { citatorNotes: template.citatorNotes } : {}),
+    ...(template.verifiedSubsections !== undefined ? { verifiedSubsections: template.verifiedSubsections } : {}),
   };
 }
 

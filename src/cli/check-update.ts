@@ -1,86 +1,85 @@
 /**
- * Manual opt-in update check against the npm registry (never runs automatically).
+ * Strictly user-initiated offline update notes from local CHANGELOG.md.
+ * Never queries the network.
  */
+import { fileURLToPath } from 'node:url';
+import {
+  computeChangelogDelta,
+  formatChangelogDelta,
+  readChangelogFromPath,
+  readLocalChangelogMarkdown,
+  requireVersionedChangelog,
+} from '../changelog/index.ts';
+import { normalizeVersion } from '../changelog/parse.ts';
+import type { ParsedArgs } from './args.ts';
+import { failUsage } from '../core/errors.ts';
 
 export const CHECK_UPDATE_OK = 0;
 export const CHECK_UPDATE_FAILED = 2;
-export const CHECK_UPDATE_TIMEOUT_MS = 5000;
-const HTTP_NOT_FOUND = 404;
+const DEFAULT_FROM = '0.0.0';
 
-export type CheckUpdateStatus = 'up-to-date' | 'update-available' | 'unpublished' | 'error';
-
-/** Result returned by manual checkNpmUpdate. */
-export interface CheckUpdateResult {
-  readonly package: string;
-  readonly currentVersion: string;
-  readonly latestVersion: string | null;
-  readonly updateAvailable: boolean;
-  readonly status: CheckUpdateStatus;
-  readonly message: string;
+/** Injectable I/O for the offline check-update command. */
+export interface CheckUpdateIo {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+  readonly cwd?: string;
+  readonly scriptPath?: string;
+  readonly changelogMarkdown?: string;
 }
 
-const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)/;
+function requireVersion(raw: string | undefined, fallback: string, label: string): string {
+  const value = raw ?? fallback;
+  if (normalizeVersion(value) === null) failUsage(`Invalid --${label}: ${value}`);
+  return value;
+}
 
-/** Compare two semver core strings; returns >0 if latest > current. */
-export function compareSemverCore(current: string, latest: string): number {
-  const c = SEMVER_RE.exec(current);
-  const l = SEMVER_RE.exec(latest);
-  if (c === null || l === null) return 0;
-  for (let i = 1; i <= 3; i += 1) {
-    const diff = Number(l[i]) - Number(c[i]);
-    if (diff !== 0) return diff;
+function loadMarkdown(args: ParsedArgs, io: CheckUpdateIo): string {
+  const explicit = args.flags.get('changelog');
+  if (explicit !== undefined) return readChangelogFromPath(explicit);
+  if (io.changelogMarkdown !== undefined) return requireVersionedChangelog(io.changelogMarkdown);
+  const scriptPath = io.scriptPath ?? fileURLToPath(import.meta.url);
+  const loaded = readLocalChangelogMarkdown(scriptPath, io.cwd ?? process.cwd());
+  if (loaded === null) failUsage('Unable to read local CHANGELOG.md.');
+  return loaded;
+}
+
+interface DeltaView {
+  readonly json: boolean;
+  readonly fromVersion: string;
+  readonly toVersion: string;
+  readonly markdown: string;
+}
+
+function emitDelta(io: CheckUpdateIo, view: DeltaView): void {
+  const delta = computeChangelogDelta(view.markdown, view.fromVersion, view.toVersion);
+  const whatsNew = formatChangelogDelta(delta, 'text');
+  if (view.json) {
+    io.stdout(`${JSON.stringify({
+      offline: true,
+      fromVersion: view.fromVersion,
+      toVersion: view.toVersion,
+      changelogDelta: delta,
+      whatsNew,
+    }, null, 2)}\n`);
+    return;
   }
-  return 0;
+  io.stdout(whatsNew);
 }
 
-/** Minimal fetch signature for dependency injection. */
-export type FetchLike = (url: string, init: { signal: AbortSignal }) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
-
-function makeResult(
-  packageName: string,
-  currentVersion: string,
-  status: CheckUpdateStatus,
-  message: string,
-): CheckUpdateResult {
-  return { package: packageName, currentVersion, latestVersion: null, updateAvailable: false, status, message };
-}
-
-function parseRegistryPayload(packageName: string, currentVersion: string, text: string): CheckUpdateResult {
-  const parsed = JSON.parse(text) as { version?: unknown };
-  const latest = typeof parsed.version === 'string' ? parsed.version : null;
-  if (latest === null) return makeResult(packageName, currentVersion, 'error', 'Malformed npm registry response');
-  const updateAvailable = compareSemverCore(currentVersion, latest) > 0;
-  const message = updateAvailable
-    ? `Update available: ${currentVersion} -> ${latest}. Run: npm install -g ${packageName}@latest`
-    : `${packageName} ${currentVersion} is up to date.`;
-  return {
-    package: packageName,
-    currentVersion,
-    latestVersion: latest,
-    updateAvailable,
-    status: updateAvailable ? 'update-available' : 'up-to-date',
-    message,
-  };
-}
-
-/** Query npm registry for the latest version of packageName (manual invocation only). */
-export async function checkNpmUpdate(
-  packageName: string,
-  currentVersion: string,
-  fetchImpl: FetchLike = fetch,
-): Promise<CheckUpdateResult> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => { controller.abort(); }, CHECK_UPDATE_TIMEOUT_MS);
+/** Run offline check-update and print the aggregated multi-version delta. */
+export function runCheckUpdate(args: ParsedArgs, io: CheckUpdateIo, currentVersion: string): number {
   try {
-    const url = `https://registry.npmjs.org/${encodeURIComponent(packageName)}/latest`;
-    const res = await fetchImpl(url, { signal: controller.signal });
-    if (res.status === HTTP_NOT_FOUND) return makeResult(packageName, currentVersion, 'unpublished', `${packageName} is not yet published on npm.`);
-    if (!res.ok) return makeResult(packageName, currentVersion, 'error', `npm registry returned HTTP ${res.status}`);
-    return parseRegistryPayload(packageName, currentVersion, await res.text());
+    const fromVersion = requireVersion(args.flags.get('from'), DEFAULT_FROM, 'from');
+    const toVersion = requireVersion(args.flags.get('to'), currentVersion, 'to');
+    emitDelta(io, {
+      json: args.flags.get('json') === 'true',
+      fromVersion,
+      toVersion,
+      markdown: loadMarkdown(args, io),
+    });
+    return CHECK_UPDATE_OK;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Network error';
-    return makeResult(packageName, currentVersion, 'error', `Could not check npm: ${msg}`);
-  } finally {
-    clearTimeout(timer);
+    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+    return CHECK_UPDATE_FAILED;
   }
 }

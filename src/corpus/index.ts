@@ -28,11 +28,16 @@ export {
 export { SEED_AUTHORITIES } from './seed.ts';
 export {
   BINDING_AUTHORITY_LABEL,
+  BINDING_IN_CIRCUIT_LABEL,
+  BINDING_NATIONWIDE_LABEL,
   IRS_PUB_NON_BINDING_LABEL,
+  PROPOSED_REG_LABEL,
   authorityBindingClass,
   authorityBindingLabel,
+  isProposedTreasuryReg,
   type AuthorityBindingClass,
 } from './types.ts';
+export { recordMatchesCitation } from './normalize.ts';
 export { CorpusStore } from './store.ts';
 export { US_JURISDICTIONS, assertJurisdiction, isSupportedJurisdiction } from './jurisdictions.ts';
 export { defaultCitatorStatus, isCitatorStatus, isCitatorWarning, isFailClosedCitator } from './types.ts';

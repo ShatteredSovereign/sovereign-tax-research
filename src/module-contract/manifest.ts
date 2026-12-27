@@ -45,7 +45,7 @@ export const TAX_RESEARCH_MANIFEST: ModuleManifest = {
   moduleContractTag: TAX_RESEARCH_CONTRACT_TAG,
   id: 'tax-research',
   name: 'Tax Research',
-  version: '0.1.0',
+  version: '0.2.0',
   description: 'Offline primary-authority tax research engine with deterministic citation verification, client-pinned bookmarks, and per-partner playbooks.',
   required: false,
   defaultEnabled: true,

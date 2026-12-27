@@ -165,11 +165,11 @@ describe('dismissible What\'s New state', () => {
       assert.equal(JSON.parse(again.stdout).show, true);
       const dismissed = await capture(['whats-new', '--dismiss', '--state', state]);
       assert.equal(dismissed.code, 0);
-      assert.equal(readLastSeenVersion(state), '0.1.0');
+      assert.equal(readLastSeenVersion(state), '0.2.0');
       const hidden = await capture(['whats-new', '--state', state]);
       assert.equal(hidden.stdout, 'No unseen release notes.\n');
       assert.equal(shouldShowWhatsNew(state, '0.1.0'), false);
-      assert.equal(shouldShowWhatsNew(state, '0.2.0'), true);
+      assert.equal(shouldShowWhatsNew(state, '0.3.0'), true);
       assert.throws(() => markVersionSeen(state, 'bad'), /invalid version/);
     } finally {
       removeTempDir(dir);

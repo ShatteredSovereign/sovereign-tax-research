@@ -101,6 +101,7 @@ const WORKFLOW_JS = `
       legalName: document.getElementById('profile-legal').value,
       ein: document.getElementById('profile-ein').value,
       entityType: document.getElementById('profile-type').value,
+      accountingMethod: document.getElementById('profile-basis').value,
       accountingBasis: document.getElementById('profile-basis').value,
       state: document.getElementById('profile-state').value,
       clients: clients.length ? clients : undefined,

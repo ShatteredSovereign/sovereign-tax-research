@@ -52,8 +52,8 @@ function parseClients(raw: unknown): readonly ProfileClient[] | undefined {
   return parseEntityProfile({
     schemaVersion: ENTITY_PROFILE_SCHEMA,
     legalName: 'tmp',
-    entityType: 'llc',
-    accountingBasis: 'cash',
+    entityType: 'smllc',
+    accountingMethod: 'accrual',
     clients: raw,
   }).clients;
 }
@@ -65,7 +65,7 @@ function assignText(target: Record<string, string>, parsed: Record<string, unkno
 
 function profileInput(parsed: Record<string, unknown>): EntityProfileWriteInput {
   const text: Record<string, string> = {};
-  for (const key of ['legalName', 'dba', 'entityType', 'fiscalYearEnd', 'accountingBasis', 'state', 'parish', 'address', 'industry', 'activeClientId']) {
+  for (const key of ['legalName', 'dba', 'dbaName', 'entityType', 'fiscalYearEnd', 'accountingBasis', 'accountingMethod', 'state', 'parish', 'address', 'industry', 'activeClientId', 'companyId', 'clientId']) {
     assignText(text, parsed, key);
   }
   const ein = optionalSecret(parsed, 'ein');

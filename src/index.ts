@@ -110,6 +110,7 @@ export {
   ENTITY_PROFILE_SCHEMA,
   assertSafeProfilePath,
   loadEntityProfile,
+  maskAccountNumber,
   maskEin,
   maskEntityProfile,
   maskTin,

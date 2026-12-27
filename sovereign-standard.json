@@ -18,7 +18,9 @@
       "src/bookmarks/workpaper.ts",
       "src/profile/validate.ts",
       "src/profile/mask.ts",
-      "src/profile/safe-path.ts"
+      "src/profile/safe-path.ts",
+      "src/profile/read.ts",
+      "src/profile/shape.ts"
     ],
     "cliFiles": [
       "src/cli/bin.ts",

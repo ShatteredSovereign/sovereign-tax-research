@@ -1,7 +1,8 @@
 /**
  * Atomic, bounded, fail-closed read/write of workspace `entity-profile.json`.
+ * Writers read-modify-write the raw document so sibling module keys stay intact.
  */
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync, lstatSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   ensureSafeDir,
@@ -10,8 +11,10 @@ import {
   readBoundedUtf8,
   writeJsonAtomic,
 } from '../core/index.ts';
-import { maskEin, maskTin, redactTaxIds } from './mask.ts';
+import { maskAccountNumber, maskEin, redactTaxIds } from './mask.ts';
+import { asRecord, rejectDangerousKeys } from './read.ts';
 import { assertSafeProfilePath } from './safe-path.ts';
+import { normalizeEin } from './shape.ts';
 import {
   ENTITY_PROFILE_FILENAME,
   ENTITY_PROFILE_MAX_BYTES,
@@ -19,7 +22,6 @@ import {
   type EntityProfile,
   type EntityProfileWriteInput,
   type MaskedEntityProfile,
-  type ProfileClient,
 } from './types.ts';
 import { parseEntityProfile } from './validate.ts';
 
@@ -37,11 +39,22 @@ function refuseSymlink(target: string, label: string): void {
   if (st !== undefined && st.isSymbolicLink()) fail('FS_SECURITY', `${label} refuses symlink paths.`);
 }
 
+function parentIsNonDirectory(current: string): boolean {
+  const st = existingLstat(current);
+  if (st === undefined || st.isDirectory()) return false;
+  if (!st.isSymbolicLink()) return true;
+  try {
+    return !statSync(current).isDirectory();
+  } catch {
+    // intentional-fallback: a broken ancestor symlink cannot be a usable parent directory.
+    return true;
+  }
+}
+
 function refuseFileAsParent(resolved: string, label: string): void {
   let current = dirname(resolved);
   for (;;) {
-    const st = existingLstat(current);
-    if (st !== undefined && !st.isDirectory()) {
+    if (parentIsNonDirectory(current)) {
       fail('FS_SECURITY', `${label} refuses a file as a parent directory.`);
     }
     const parent = dirname(current);
@@ -80,6 +93,12 @@ function refuseNonRegular(path: string): void {
   }
 }
 
+function readRawDocument(path: string): Record<string, unknown> {
+  const parsed = parseJsonSafe(readBoundedUtf8(path, ENTITY_PROFILE_MAX_BYTES));
+  rejectDangerousKeys(parsed);
+  return asRecord(parsed, 'entity-profile.json');
+}
+
 /** Loads the shared entity profile, or null when the file is absent. */
 export function loadEntityProfile(workspaceRoot: string): EntityProfile | null {
   const path = entityProfilePath(workspaceRoot);
@@ -88,87 +107,74 @@ export function loadEntityProfile(workspaceRoot: string): EntityProfile | null {
   return parseProfileJson(readBoundedUtf8(path, ENTITY_PROFILE_MAX_BYTES));
 }
 
-function pickString(next: string | undefined, fallback: string): string {
-  return next !== undefined ? next : fallback;
+function assignText(doc: Record<string, unknown>, key: string, value: string | undefined): boolean {
+  if (value === undefined) return false;
+  doc[key] = value;
+  return true;
 }
 
-function mergeClients(
-  existing: readonly ProfileClient[],
-  next: readonly ProfileClient[] | undefined,
-): readonly ProfileClient[] {
-  return next ?? existing;
+function assignEin(doc: Record<string, unknown>, input: EntityProfileWriteInput): boolean {
+  const raw = input.ein ?? input.tin;
+  if (raw === undefined) return false;
+  const normalized = normalizeEin(raw.trim());
+  doc['ein'] = normalized;
+  if ('tin' in doc) doc['tin'] = normalized;
+  return true;
 }
 
-function mergeProfile(existing: EntityProfile | null, input: EntityProfileWriteInput): unknown {
-  const base = existing ?? emptyProfile();
-  return {
-    ...base.extras,
-    schemaVersion: ENTITY_PROFILE_SCHEMA,
-    legalName: pickString(input.legalName, base.legalName),
-    dba: pickString(input.dba, base.dba),
-    ein: pickString(input.ein, base.ein),
-    tin: pickString(input.tin, base.tin),
-    entityType: pickString(input.entityType, base.entityType),
-    fiscalYearEnd: pickString(input.fiscalYearEnd, base.fiscalYearEnd),
-    accountingBasis: pickString(input.accountingBasis, base.accountingBasis),
-    state: pickString(input.state, base.state),
-    parish: pickString(input.parish, base.parish),
-    address: pickString(input.address, base.address),
-    industry: pickString(input.industry, base.industry),
-    updatedAt: new Date().toISOString(),
-    clients: mergeClients(base.clients, input.clients),
-    activeClientId: pickString(input.activeClientId, base.activeClientId),
-  };
+function assignMethod(doc: Record<string, unknown>, input: EntityProfileWriteInput): boolean {
+  const raw = input.accountingMethod ?? input.accountingBasis;
+  if (raw === undefined) return false;
+  doc['accountingMethod'] = raw;
+  if ('accountingBasis' in doc) doc['accountingBasis'] = raw;
+  return true;
 }
 
-function emptyProfile(): EntityProfile {
-  return {
-    schemaVersion: ENTITY_PROFILE_SCHEMA,
-    legalName: '',
-    dba: '',
-    ein: '',
-    tin: '',
-    entityType: 'llc',
-    fiscalYearEnd: '12-31',
-    accountingBasis: 'cash',
-    state: '',
-    parish: '',
-    address: '',
-    industry: '',
-    updatedAt: new Date().toISOString(),
-    clients: [],
-    activeClientId: '',
-    extras: {},
-  };
+function assignDba(doc: Record<string, unknown>, input: EntityProfileWriteInput): boolean {
+  const raw = input.dbaName ?? input.dba;
+  if (raw === undefined) return false;
+  doc['dbaName'] = raw;
+  if ('dba' in doc) doc['dba'] = raw;
+  return true;
 }
 
-function serializeProfile(profile: EntityProfile): Record<string, unknown> {
-  return {
-    ...profile.extras,
-    schemaVersion: profile.schemaVersion,
-    legalName: profile.legalName,
-    dba: profile.dba,
-    ein: profile.ein,
-    tin: profile.tin,
-    entityType: profile.entityType,
-    fiscalYearEnd: profile.fiscalYearEnd,
-    accountingBasis: profile.accountingBasis,
-    state: profile.state,
-    parish: profile.parish,
-    address: profile.address,
-    industry: profile.industry,
-    updatedAt: profile.updatedAt,
-    clients: profile.clients,
-    activeClientId: profile.activeClientId,
-  };
+function applyWriteInput(
+  raw: Record<string, unknown>,
+  input: EntityProfileWriteInput,
+  creating: boolean,
+): Record<string, unknown> {
+  const doc: Record<string, unknown> = { ...raw, schemaVersion: ENTITY_PROFILE_SCHEMA };
+  const changed = [
+    assignText(doc, 'legalName', input.legalName),
+    assignDba(doc, input),
+    assignText(doc, 'companyId', input.companyId),
+    assignText(doc, 'clientId', input.clientId),
+    assignEin(doc, input),
+    assignText(doc, 'entityType', input.entityType),
+    assignText(doc, 'fiscalYearEnd', input.fiscalYearEnd),
+    assignMethod(doc, input),
+    assignText(doc, 'state', input.state),
+    assignText(doc, 'parish', input.parish),
+    assignText(doc, 'industry', input.industry),
+    assignText(doc, 'activeClientId', input.activeClientId),
+    input.taxYear !== undefined ? ((doc['taxYear'] = input.taxYear), true) : false,
+    input.address !== undefined ? ((doc['address'] = input.address), true) : false,
+    input.clients !== undefined ? ((doc['clients'] = input.clients), true) : false,
+    input.stateRegistrations !== undefined ? ((doc['stateRegistrations'] = input.stateRegistrations), true) : false,
+  ].some(Boolean);
+  if (creating || changed) doc['updatedAt'] = new Date().toISOString();
+  return doc;
 }
 
 /** Atomically writes a validated entity profile to the workspace root. */
 export function saveEntityProfile(workspaceRoot: string, input: EntityProfileWriteInput): EntityProfile {
   const root = ensureSafeDir(assertSafeProfilePath(workspaceRoot, 'workspace root'));
-  const existing = loadEntityProfile(root);
-  const validated = parseEntityProfile(mergeProfile(existing, input));
-  writeJsonAtomic(entityProfilePath(root), serializeProfile(validated));
+  const path = entityProfilePath(root);
+  const existing = existsSync(path) ? readRawDocument(path) : null;
+  if (existing !== null) refuseNonRegular(path);
+  const merged = applyWriteInput(existing ?? {}, input, existing === null);
+  const validated = parseEntityProfile(merged);
+  writeJsonAtomic(path, merged);
   return validated;
 }
 
@@ -177,30 +183,43 @@ export function maskEntityProfile(profile: EntityProfile): MaskedEntityProfile {
   return {
     schemaVersion: profile.schemaVersion,
     legalName: profile.legalName,
+    dbaName: profile.dbaName,
     dba: profile.dba,
+    companyId: profile.companyId,
+    clientId: profile.clientId,
     maskedEin: profile.ein.length === 0 ? '' : maskEin(profile.ein),
-    maskedTin: profile.tin.length === 0 ? '' : maskTin(profile.tin),
+    maskedTin: profile.tin.length === 0 ? '' : maskEin(profile.tin),
     entityType: profile.entityType,
     fiscalYearEnd: profile.fiscalYearEnd,
+    accountingMethod: profile.accountingMethod,
     accountingBasis: profile.accountingBasis,
     state: profile.state,
-    parish: profile.parish,
+    taxYear: profile.taxYear,
     address: profile.address,
+    addressText: profile.addressText,
+    stateRegistrations: profile.stateRegistrations.map((row) => ({
+      state: row.state,
+      accountType: row.accountType,
+      maskedAccountNumber: row.accountNumber.length === 0 ? '' : maskAccountNumber(row.accountNumber),
+      effectiveDate: row.effectiveDate,
+    })),
+    parish: profile.parish,
     industry: profile.industry,
     updatedAt: profile.updatedAt,
     clients: profile.clients.map((c) => ({
       clientId: c.clientId,
       displayName: c.displayName,
-      maskedTin: c.tin.length === 0 ? '' : maskTin(c.tin),
+      maskedTin: c.tin.length === 0 ? '' : maskEin(c.tin),
     })),
     activeClientId: profile.activeClientId,
   };
 }
 
-/** Resolve the active clientId, falling back to the first listed client. */
+/** Resolve the active clientId, falling back to profile.clientId or the first client. */
 export function resolveActiveClientId(profile: EntityProfile | null, requested?: string): string {
   if (requested !== undefined && requested.trim().length > 0) return requested.trim();
   if (profile === null) return '';
   if (profile.activeClientId.length > 0) return profile.activeClientId;
-  return profile.clients[0]?.clientId ?? '';
+  if (profile.clients[0] !== undefined) return profile.clients[0].clientId;
+  return profile.clientId;
 }

@@ -10,7 +10,7 @@ import { escapeHtml } from './brand.ts';
 const MAX_READER_ITEMS = 8;
 const MAX_PANEL_ITEMS = 10;
 const SHA_PREVIEW_LEN = 16;
-const ENTITY_TYPES = ['llc', 's_corporation', 'corporation', 'partnership', 'sole_proprietorship', 'nonprofit'] as const;
+const ENTITY_TYPES = ['smllc', 'llc_multi', 's_corp', 'c_corp', 'partnership', 'sole_prop', 'nonprofit', 'trust', 'individual'] as const;
 
 function option(value: string, selected: string): string {
   const sel = value === selected ? ' selected' : '';
@@ -43,8 +43,8 @@ function profileFields(profile: MaskedEntityProfile | null): {
 } {
   return {
     legalName: pick(profile, 'legalName', ''),
-    entityType: pick(profile, 'entityType', 'llc'),
-    basis: pick(profile, 'accountingBasis', 'cash'),
+    entityType: pick(profile, 'entityType', 'smllc'),
+    basis: pick(profile, 'accountingBasis', 'accrual'),
     state: pick(profile, 'state', ''),
     ein: pick(profile, 'maskedEin', 'not set'),
     tin: pick(profile, 'maskedTin', 'not set'),
@@ -59,7 +59,7 @@ export function renderProfilePanel(profile: MaskedEntityProfile | null): string 
     `<div class="mono">EIN ${escapeHtml(f.ein)} · TIN ${escapeHtml(f.tin)}</div>`,
     `<div class="row">${field('profile-legal', 'Legal name', f.legalName)}${field('profile-ein', 'EIN (leave blank to keep)', '')}</div>`,
     `<div class="row"><select id="profile-type">${typeOptions(f.entityType)}</select>`,
-    `<select id="profile-basis">${option('cash', f.basis)}${option('accrual', f.basis)}</select></div>`,
+    `<select id="profile-basis">${option('cash', f.basis)}${option('accrual', f.basis)}${option('hybrid', f.basis)}</select></div>`,
     `<div class="row">${field('profile-state', 'State', f.state)}${field('profile-client-id', 'New clientId', '')}${field('profile-client-name', 'Client display name', '')}</div>`,
     `<div class="row"><select id="client-switch">${clientOptions(profile)}</select>`,
     '<button id="profile-save" class="btn-accent" type="button">Save Profile</button>',

@@ -12,7 +12,9 @@ import {
   assertSafeProfilePath,
   containsRawTaxId,
   loadEntityProfile,
+  maskAccountNumber,
   maskEntityProfile,
+  maskProfileTree,
   maskTin,
   parseEntityProfile,
   redactTaxIds,
@@ -36,7 +38,6 @@ function sample(overrides: Record<string, unknown> = {}): Record<string, unknown
     entityType: 'llc',
     accountingBasis: 'cash',
     ein: '123456789',
-    tin: '987654321',
     clients: [{ clientId: 'c1', displayName: 'One', tin: '111223333' }],
     activeClientId: 'c1',
     extraFlag: true,
@@ -62,19 +63,26 @@ function requestStatus(
 
 describe('hardened coverage branches', () => {
   it('covers masking, validation, path, and store error branches', () => {
-    assert.equal(maskTin('12'), '***-**-****');
+    assert.equal(maskTin('12'), '**-*******');
+    assert.equal(maskAccountNumber('12'), '****');
+    assert.equal((maskProfileTree({ ein: '' }) as { ein: string }).ein, '');
     assert.equal(containsRawTaxId('EIN 12-3456789'), true);
     assert.equal(containsRawTaxId('**-***6789'), false);
     const labeled = redactTaxIds('TIN 987654321 SSN 111223333 {"tin":"987654321"}');
     assert.equal(labeled.includes('987654321'), false);
-    assert.ok(labeled.includes('***-**-4321'));
+    assert.ok(labeled.includes('**-***4321'));
 
     assert.throws(() => parseEntityProfile(null), /JSON object/);
     assert.throws(() => parseEntityProfile(sample({ legalName: 'bad\u0001name' })), /invalid/);
     assert.throws(() => parseEntityProfile(sample({ legalName: 12 })), /must be a string/);
-    assert.throws(() => parseEntityProfile(sample({ tin: '12-34' })), /tin must be 9 digits/);
-    assert.throws(() => parseEntityProfile(sample({ entityType: 'trust' })), /entityType/);
-    assert.throws(() => parseEntityProfile(sample({ accountingBasis: 'hybrid' })), /cash or accrual/);
+    assert.throws(() => parseEntityProfile(sample({ tin: '12-34' })), /ein must be 9 digits/);
+    assert.throws(() => parseEntityProfile(sample({ entityType: 'not_a_type' })), /entityType/);
+    assert.throws(() => parseEntityProfile(sample({ accountingBasis: 'fifo' })), /cash, accrual, or hybrid/);
+    assert.throws(() => parseEntityProfile(sample({ ein: '123456789', tin: '987654321' })), /ein and tin must match/);
+    assert.throws(() => parseEntityProfile(sample({ taxYear: 1800 })), /taxYear/);
+    const mapped = parseEntityProfile(sample({ stateTaxIds: { LA: 'LA-99887766' }, payrollAccountIds: { LA: 'LA-55443322' } }));
+    assert.equal(mapped.stateRegistrations.some((row) => row.accountNumber === 'LA-99887766'), true);
+    assert.throws(() => parseEntityProfile(sample({ stateTaxIds: { LA: 12 } })), /must be strings/);
     assert.throws(() => parseEntityProfile(sample({ state: 'L1' })), /2-letter/);
     assert.throws(() => parseEntityProfile(sample({ fiscalYearEnd: '13-40' })), /MM-DD/);
     assert.throws(() => parseEntityProfile(sample({ updatedAt: 'yesterday' })), /ISO-8601/);

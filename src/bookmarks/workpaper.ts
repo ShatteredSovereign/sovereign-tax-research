@@ -2,6 +2,7 @@
  * Deterministic IRC §6694 audit-defense workpaper exporter (Markdown + JSON + SHA-256 integrity hash).
  */
 import { assertSafeId, assertTaxYear, sha256Canonical } from '../core/index.ts';
+import { redactTaxIds } from '../profile/index.ts';
 import type { CorpusStore } from '../corpus/index.ts';
 import type { ClientBookmark, WorkpaperPacket } from './types.ts';
 
@@ -58,7 +59,7 @@ export function exportAuditDefenseWorkpaper(
     bookmarkCount: scoped.length,
     lawChangedCount,
     sha256,
-    markdown: `${header}${sections}\n`,
-    json: `${JSON.stringify({ ...payload, sha256, generatedAt }, null, 2)}\n`,
+    markdown: redactTaxIds(`${header}${sections}\n`),
+    json: redactTaxIds(`${JSON.stringify({ ...payload, sha256, generatedAt }, null, 2)}\n`),
   };
 }

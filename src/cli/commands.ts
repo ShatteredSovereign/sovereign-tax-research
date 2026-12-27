@@ -5,14 +5,12 @@ import { BookmarkStore } from '../bookmarks/index.ts';
 import { assertInSet, assertTaxYear, fail, readBoundedUtf8 } from '../core/index.ts';
 import { CorpusStore, buildCorpusPack, type PackSourceKind } from '../corpus/index.ts';
 import { resolveModuleDataDir } from '../module-contract/index.ts';
-import { startTaxResearchServer } from '../ui/index.ts';
 import { verifyMemoCitations } from '../verifier/index.ts';
 import { optIntFlag, reqFlag, type ParsedArgs } from './args.ts';
 import { runPlaybookCommand } from './commands-positions.ts';
 
 const DEFAULT_TAX_YEAR = 2026;
 const DEFAULT_PRIOR_YEAR = 2025;
-const DEFAULT_UI_PORT = 4318;
 const PACK_SOURCES: ReadonlySet<PackSourceKind> = new Set(['uslm', 'ecfr', 'bundle']);
 
 type BookmarkHandler = (store: BookmarkStore, corpus: CorpusStore, args: ParsedArgs) => unknown;
@@ -94,10 +92,6 @@ const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, Co
     args.flags.get('client'),
   ))],
   ['playbook', (args, dir) => runPlaybookCommand(args.positionals[1] ?? 'list', args, dir)],
-  ['ui', async (args, dir) => {
-    const started = await startTaxResearchServer({ dataDir: dir, port: optIntFlag(args.flags, 'port') ?? DEFAULT_UI_PORT });
-    return { ok: true, url: started.url, port: started.port };
-  }],
 ]);
 
 /** Execute a domain CLI command and return a JSON-serializable result. */

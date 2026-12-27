@@ -1,4 +1,7 @@
 {
+  "security": {
+    "allowChildProcess": ["src/cli/browser-open.ts"]
+  },
   "quality": {
     "coreModules": [
       "src/core/errors.ts",
@@ -12,7 +15,10 @@
       "src/positions/resolution.ts",
       "src/positions/ownership.ts",
       "src/bookmarks/carryforward.ts",
-      "src/bookmarks/workpaper.ts"
+      "src/bookmarks/workpaper.ts",
+      "src/profile/validate.ts",
+      "src/profile/mask.ts",
+      "src/profile/safe-path.ts"
     ],
     "cliFiles": [
       "src/cli/bin.ts",
@@ -25,7 +31,10 @@
       "src/cli/flags.ts",
       "src/cli/whats-new-cli.ts",
       "src/cli/billing-cli.ts",
-      "src/cli/support-info-cli.ts"
+      "src/cli/support-info-cli.ts",
+      "src/cli/ui-launch.ts",
+      "src/cli/browser-open.ts",
+      "src/cli/meta-commands.ts"
     ]
   }
 }

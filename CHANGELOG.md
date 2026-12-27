@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Add shared Sovereign Suite `entity-profile.json` (`sovereign.entity-profile.v1`) read/write with strict schema validation, safe path containment, atomic writes, last-4 EIN/TIN masking, and `clientId` scoping for bookmarks and tax positions.
+- Harden `str ui` as a detached loopback server on `127.0.0.1` with ephemeral `--port 0`, `--no-open`, per-session auth tokens, CSRF protection, strict security headers, `POST /api/shutdown`, and interactive Entity Profile, Search, Citation Verification, and Position Memo workflows.
 - Add a Keep a Changelog parser and multi-version delta aggregator so `str check-update --from <ver> --to <ver>` prints every Features, Bug fixes, and Tax-law updates note between two releases.
 - Add strictly user-initiated offline `str check-update [--from <ver>] [--to <ver>] [--json] [--changelog <path>]` that reads the local or packaged `CHANGELOG.md` and never opens a network connection.
 - Add dismissible first-launch `str whats-new [--dismiss] [--state <path>] [--json]` that records the last-seen version in a local state file and suppresses notes after dismiss.

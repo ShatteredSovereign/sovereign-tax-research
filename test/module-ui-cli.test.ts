@@ -50,41 +50,51 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
     assert.ok(renderSovereignEmblemSvg(Number.NaN).includes('width="28"'));
 
     const dir = mkdtempSync(join(tmpdir(), 'str-ui-'));
-    const { server, url } = await startTaxResearchServer({ dataDir: dir, port: 0 });
+    const started = await startTaxResearchServer({ dataDir: dir, workspaceRoot: dir, port: 0 });
+    const auth = { Authorization: `Bearer ${started.sessionToken}` };
+    const mutate = {
+      ...auth,
+      'content-type': 'application/json',
+      'X-CSRF-Token': started.csrfToken,
+      Origin: started.url,
+    };
     try {
-      const home = await fetch(url);
+      const home = await fetch(`${started.url}/?token=${started.sessionToken}`);
       assert.equal(home.status, 200);
       assert.equal(home.headers.get('x-frame-options'), 'DENY');
       assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(home.headers.get('referrer-policy'), 'no-referrer');
+      assert.ok((home.headers.get('content-security-policy') ?? '').includes("default-src 'none'"));
       const html = await home.text();
       assert.ok(html.includes('data-theme="dark"'));
       assert.ok(html.includes('Paper-Light'));
       assert.ok(html.includes('Replay Tutorial'));
       assert.ok(html.includes('Ctrl+K'));
+      assert.ok(html.includes('Entity Profile Setup'));
 
-      const sum = await (await fetch(`${url}/api/summary`)).json() as { authoritiesCount: number };
+      const sum = await (await fetch(`${started.url}/api/summary`, { headers: auth })).json() as { authoritiesCount: number };
       assert.ok(sum.authoritiesCount >= 18);
 
-      const search = await (await fetch(`${url}/api/search?q=IRC+179&taxYear=2026`)).json() as { results: unknown[] };
+      const search = await (await fetch(`${started.url}/api/search?q=IRC+179&taxYear=2026`, { headers: auth })).json() as { results: unknown[] };
       assert.ok(search.results.length >= 1);
 
-      const line = await (await fetch(`${url}/api/form-line?line=1040:L13`)).json() as { authorities: unknown[] };
+      const line = await (await fetch(`${started.url}/api/form-line?line=1040:L13`, { headers: auth })).json() as { authorities: unknown[] };
       assert.ok(line.authorities.length >= 1);
 
-      const verify = await (await fetch(`${url}/api/verify-memo`, {
+      const verify = await (await fetch(`${started.url}/api/verify-memo`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: mutate,
         body: JSON.stringify({ memoText: 'Relying on IRC §179 and LA R.S. 47:32.', taxYear: 2026 }),
       })).json() as { verified: boolean };
       assert.equal(verify.verified, true);
 
-      const missing = await fetch(`${url}/api/nope`);
+      const missing = await fetch(`${started.url}/api/nope`, { headers: auth });
       assert.equal(missing.status, 404);
 
-      const badJson = await fetch(`${url}/api/verify-memo`, { method: 'POST', body: '{bad' });
+      const badJson = await fetch(`${started.url}/api/verify-memo`, { method: 'POST', headers: mutate, body: '{bad' });
       assert.equal(badJson.status, 400);
     } finally {
-      await new Promise((r) => server.close(r));
+      await started.close();
       removeTempDir(dir);
     }
   });

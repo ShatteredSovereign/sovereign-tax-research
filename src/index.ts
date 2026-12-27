@@ -106,6 +106,20 @@ export {
   type WorkpaperPacket,
 } from './bookmarks/index.ts';
 export {
+  ENTITY_PROFILE_FILENAME,
+  ENTITY_PROFILE_SCHEMA,
+  assertSafeProfilePath,
+  loadEntityProfile,
+  maskEin,
+  maskEntityProfile,
+  maskTin,
+  parseEntityProfile,
+  redactTaxIds,
+  saveEntityProfile,
+  type EntityProfile,
+  type MaskedEntityProfile,
+} from './profile/index.ts';
+export {
   changelogDeltaHasNotes,
   computeChangelogDelta,
   formatChangelogDelta,

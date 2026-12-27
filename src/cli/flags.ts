@@ -34,7 +34,7 @@ const COMMAND_FLAGS: ReadonlyMap<string, FlagSpec> = new Map([
   ['playbook:resolve', spec(['client', ...DATA])],
   ['playbook:alerts', spec(['client', ...DATA])],
   ['playbook:list', spec([...DATA])],
-  ['ui', spec(['port', ...DATA])],
+  ['ui', spec(['port', ...DATA], ['no-open'])],
   ['check-update', spec(['from', 'to', 'changelog'], ['json'])],
   ['whats-new', spec(['state'], ['dismiss', 'json'])],
   ['feedback', spec([], ['json'])],
@@ -153,6 +153,21 @@ export function isVersionCommand(cmd: string | undefined, flags: ReadonlyMap<str
 }
 
 const PACK_SOURCES: ReadonlySet<string> = new Set(['uslm', 'ecfr', 'bundle']);
+const MAX_TCP_PORT = 65_535;
+
+function assertUiPortFlag(flags: ReadonlyMap<string, string>): void {
+  const port = flags.get('port');
+  if (port === undefined) return;
+  const n = Number(port);
+  if (!Number.isSafeInteger(n) || n < 0 || n > MAX_TCP_PORT) failUsage('Flag --port must be an integer 0..65535.');
+}
+
+function assertPermanentFlag(flags: ReadonlyMap<string, string>): void {
+  const permanent = flags.get('permanent');
+  if (permanent !== undefined && permanent !== 'true' && permanent !== 'false') {
+    failUsage('Flag --permanent must be true or false.');
+  }
+}
 
 /** Reject invalid enumerated option values. */
 export function assertKnownOptionValues(commandKey: string, flags: ReadonlyMap<string, string>): void {
@@ -160,10 +175,6 @@ export function assertKnownOptionValues(commandKey: string, flags: ReadonlyMap<s
     const source = flags.get('source');
     if (source !== undefined && !PACK_SOURCES.has(source)) failUsage(`Invalid --source: ${source}`);
   }
-  if (commandKey === 'bookmark:pin') {
-    const permanent = flags.get('permanent');
-    if (permanent !== undefined && permanent !== 'true' && permanent !== 'false') {
-      failUsage('Flag --permanent must be true or false.');
-    }
-  }
+  if (commandKey === 'ui') assertUiPortFlag(flags);
+  if (commandKey === 'bookmark:pin') assertPermanentFlag(flags);
 }

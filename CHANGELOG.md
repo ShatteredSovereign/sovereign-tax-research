@@ -29,6 +29,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 - Add seed coverage and TY2025/TY2026 figures for IRC §§24, 151(d)(5)(C), 168(k), 179, 280F, 3121, 6041, 6041A, and 6050W, plus Louisiana sales tax (`LA R.S. 47:302` / `47:306`) and withholding (`LA R.S. 47:112`) (**CPA REVIEW ITEM**).
 
+## [0.2.0] - 2026-12-27
+
+- Clean Alpha release. Includes the Wave 1-3 fresh-buyer fixes: a stale session cookie no longer locks out the UI after a restart.
+
 ## [0.1.0] - 2026-12-26
 
 ### Features

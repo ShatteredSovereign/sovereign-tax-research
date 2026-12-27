@@ -9,6 +9,7 @@ import {
   formatBillingJson,
   formatBillingText,
 } from '../support/billing-links.ts';
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 import {
   getSupportInfo,
   readLicenseKeyFile,
@@ -26,6 +27,7 @@ export const BILLING_HELP =
 export interface BillingCliOptions {
   readonly appSlug: string;
   readonly taxPackVersion: string;
+  readonly envPublicKey?: string;
 }
 
 /** Parsed CLI arguments subset used by routers that pre-parse flags. */
@@ -60,11 +62,12 @@ export function isBillingRequest(argv: readonly string[]): boolean {
 export function renderBillingCommand(argv: readonly string[], options: BillingCliOptions): string {
   assertBillingArgv(argv);
   const licenseKey = readFlagFile(argv, '--license-file');
-  const publicKey = readFlagFile(argv, '--public-key-file');
+  const publicKey = resolveLicensePublicKey(flagValue(argv, '--public-key-file'), options.envPublicKey);
   const infoOptions: SupportInfoOptions = {
     taxPackVersion: options.taxPackVersion,
     ...(licenseKey === undefined ? {} : { licenseKey }),
-    ...(publicKey === undefined ? {} : { publicKey }),
+    ...(publicKey === null ? {} : { publicKey }),
+    ...(options.envPublicKey === undefined ? {} : { envPublicKey: options.envPublicKey }),
   };
   const summary = buildBillingSummary(getSupportInfo(infoOptions), options.appSlug);
   return argv.includes('--json') ? formatBillingJson(summary) : formatBillingText(summary);

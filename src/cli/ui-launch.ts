@@ -3,6 +3,7 @@
  */
 import { ensureSafeDir } from '../core/index.ts';
 import { resolveModuleDataDir } from '../module-contract/index.ts';
+import { resolveLicensePublicKey } from '../support/license-public-key.ts';
 import { startTaxResearchServer, type StartedServer } from '../ui/index.ts';
 import { assertUiPort } from '../ui/loopback.ts';
 import { optIntFlag, type ParsedArgs } from './args.ts';
@@ -41,9 +42,14 @@ export async function runUiCommand(
   const workspaceRoot = ensureSafeDir(args.flags.get('data-dir') ?? '.sovereign-tax-research');
   const dataDir = resolveModuleDataDir(workspaceRoot);
   const port = assertUiPort(optIntFlag(args.flags, 'port'));
-  const started = await startTaxResearchServer({ dataDir, workspaceRoot, port });
-  io.stdout(`${JSON.stringify(uiPayload(started), null, 2)}\n`);
   const env = io.env ?? process.env;
+  const started = await startTaxResearchServer({
+    dataDir,
+    workspaceRoot,
+    port,
+    licensePublicKey: resolveLicensePublicKey(undefined, env['SOVEREIGN_LICENSE_PUBLIC_KEY']),
+  });
+  io.stdout(`${JSON.stringify(uiPayload(started), null, 2)}\n`);
   if (shouldOpenBrowser(args.flags, process.stdout.isTTY, env['CI'] === 'true')) {
     openLoopbackBrowser(`${started.url}/?token=${started.sessionToken}`);
   }

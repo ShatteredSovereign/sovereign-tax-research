@@ -10,11 +10,15 @@ import type { MaskedEntityProfile } from '../profile/index.ts';
 import { renderSovereignEmblemSvg } from './brand.ts';
 import { renderClientScript } from './client-script.ts';
 import {
+  defaultLicenseView,
+  liveLicenseView,
   renderAuthoritiesList,
   renderBookmarksList,
+  renderLicensePanelHtml,
   renderMemoForms,
   renderPositionsList,
   renderProfilePanel,
+  type DashboardLicenseView,
 } from './render-panels.ts';
 import { renderStylesheet } from './styles.ts';
 
@@ -29,6 +33,15 @@ export interface DashboardViewModel {
   readonly profile?: MaskedEntityProfile | null;
   readonly sessionToken?: string;
   readonly csrfToken?: string;
+  readonly license?: DashboardLicenseView;
+  readonly licenseDataDir?: string;
+  readonly licensePublicKey?: string | null;
+}
+
+function licenseView(vm: DashboardViewModel): DashboardLicenseView {
+  if (vm.license !== undefined) return vm.license;
+  if (vm.licenseDataDir === undefined) return defaultLicenseView();
+  return liveLicenseView(vm.licenseDataDir, vm.licensePublicKey ?? null, vm.csrfToken ?? '');
 }
 
 function renderTopbar(): string {
@@ -71,6 +84,7 @@ export function renderDashboardHtml(vm: DashboardViewModel): string {
     '<meta name="viewport" content="width=device-width, initial-scale=1" />',
     `<meta name="str-session" content="${vm.sessionToken ?? ''}" />`,
     `<meta name="str-csrf" content="${vm.csrfToken ?? ''}" />`,
+    '<link rel="icon" href="data:," />',
     `<title>Sovereign Tax Research</title><style>${renderStylesheet()}</style></head><body>`,
     renderTopbar(),
     renderStats(vm),
@@ -85,7 +99,8 @@ export function renderDashboardHtml(vm: DashboardViewModel): string {
     '<div style="margin-top:8px;"><button id="verify-btn" class="btn-accent" type="button">Verify Citations</button></div>',
     '<div id="verify-out" style="margin-top:10px;"></div></section></div>',
     `<div>${renderMemoForms()}<section class="card" id="bookmarks-panel"><h2>Client-Pinned Bookmarks</h2>${renderBookmarksList(vm.bookmarks)}</section>`,
-    `<section class="card" id="playbooks-panel"><h2>Partner Playbooks &amp; Staff Discussion</h2>${renderPositionsList(vm.positions)}</section></div></main>`,
+    `<section class="card" id="playbooks-panel"><h2>Partner Playbooks &amp; Staff Discussion</h2>${renderPositionsList(vm.positions)}</section>`,
+    `${renderLicensePanelHtml(licenseView(vm))}</div></main>`,
     MODALS_HTML,
     `<script>${renderClientScript(TAX_RESEARCH_TUTORIAL_STEPS)}</script></body></html>`,
   ].join('');

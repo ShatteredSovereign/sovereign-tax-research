@@ -8,6 +8,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Features
 
+- Embed the Infinite Systems LLC production Ed25519 license public key and add zero-config offline `str license status|activate|deactivate` plus a CSRF-protected local License & Updates panel. Activation persists a PII-free `license-activation.json` record and never phones home.
 - Add shared Sovereign Suite `entity-profile.json` (`sovereign.entity-profile.v1`) read/write with canonical aliases, additive unknown-field preservation, safe path containment, atomic writes, last-4 EIN/TIN and state-account masking, and `clientId` scoping for bookmarks and tax positions.
 - Harden `str ui` as a detached loopback server on `127.0.0.1` with ephemeral `--port 0`, `--no-open`, per-session auth tokens, CSRF protection, strict security headers, `POST /api/shutdown`, and interactive Entity Profile, Search, Citation Verification, and Position Memo workflows.
 - Add a Keep a Changelog parser and multi-version delta aggregator so `str check-update --from <ver> --to <ver>` prints every Features, Bug fixes, and Tax-law updates note between two releases.

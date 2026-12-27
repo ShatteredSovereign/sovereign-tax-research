@@ -14,6 +14,7 @@ import {
 } from '../profile/index.ts';
 import { verifyMemoCitations } from '../verifier/index.ts';
 import { readRequestBody, sendJson } from './http.ts';
+import { handleLicensePost } from './license-routes.ts';
 import type { UiStores } from './api-get.ts';
 
 const DEFAULT_TAX_YEAR = 2026;
@@ -142,6 +143,10 @@ export async function handleApiPost(
   res: ServerResponse,
   stores: UiStores,
 ): Promise<boolean> {
+  if (pathname === '/api/license') {
+    await handleLicensePost(req, res, { dataDir: stores.dataDir, licensePublicKey: stores.licensePublicKey });
+    return true;
+  }
   const fn = POST_HANDLERS.get(pathname);
   if (fn === undefined) return false;
   await fn(req, res, stores);

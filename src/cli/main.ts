@@ -7,7 +7,7 @@ import { OLRC_DOWNLOAD_URL } from '../corpus/pack-builder/index.ts';
 import { findPackageFacts } from '../support/package-facts.ts';
 import { parseArgs } from './args.ts';
 import { dispatchCommand } from './commands.ts';
-import { dispatchMetaCommand } from './meta-commands.ts';
+import { dispatchMetaCommand, LICENSE_HELP } from './meta-commands.ts';
 import {
   assertCommandFlags,
   assertCommandPositionals,
@@ -36,6 +36,7 @@ export interface CliIo {
   readonly homedir?: string;
   readonly cwd?: string;
   readonly changelogMarkdown?: string;
+  readonly readStdin?: () => Promise<string>;
 }
 
 const HELP_TEXT = `sovereign-tax-research (str) v${CLI_VERSION}
@@ -55,6 +56,7 @@ Commands:
   str carryforward --from YYYY --to YYYY [--client ID]
   str playbook publish|supersede|reply|assign-client|resolve|alerts|list ...
   str ui [--port 0] [--no-open] [--data-dir DIR]
+${LICENSE_HELP}
   str check-update [--from VER] [--to VER] [--json] [--changelog PATH]
   str whats-new [--dismiss] [--state PATH] [--json]
   str feedback
@@ -62,6 +64,19 @@ Commands:
 ${SUPPORT_INFO_HELP}
 ${BILLING_HELP}
 `;
+
+function supportBillingOptions(io: CliIo): {
+  readonly appSlug: string;
+  readonly taxPackVersion: string;
+  readonly envPublicKey?: string;
+} {
+  const envPublicKey = (io.env ?? process.env)['SOVEREIGN_LICENSE_PUBLIC_KEY'];
+  return {
+    appSlug: 'tax-research',
+    taxPackVersion: '2026.1',
+    ...(envPublicKey === undefined ? {} : { envPublicKey }),
+  };
+}
 
 function maybeEmitAgeHint(argv: readonly string[], io: CliIo): void {
   const hint = buildAgeHintLine({
@@ -138,7 +153,7 @@ async function dispatchParsed(args: ReturnType<typeof parseArgs>, io: CliIo): Pr
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   maybeEmitAgeHint(argv, io);
   try {
-    const metaOut = trySupportOrBillingCommand(argv, { appSlug: 'tax-research', taxPackVersion: '2026.1' });
+    const metaOut = trySupportOrBillingCommand(argv, supportBillingOptions(io));
     if (metaOut !== null) {
       io.stdout(`${metaOut}\n`);
       return 0;

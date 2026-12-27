@@ -8,7 +8,15 @@ import { BookmarkStore } from '../bookmarks/index.ts';
 import { CorpusStore } from '../corpus/index.ts';
 import { PositionStore } from '../positions/index.ts';
 import { loadEntityProfile, maskEntityProfile, redactTaxIds, resolveActiveClientId } from '../profile/index.ts';
-import { bookmarksForClient, handleApiGet, positionsForClient, type UiStores } from './api-get.ts';
+import {
+  bookmarksForClient,
+  defaultUiDataDir,
+  handleApiDelete,
+  handleApiGet,
+  positionsForClient,
+  resolveUiLicensePublicKey,
+  type UiStores,
+} from './api-get.ts';
 import { handleApiPost } from './api-post.ts';
 import { sendHtml, sendJson } from './http.ts';
 import { LOOPBACK_BIND, assertUiPort, isAllowedOrigin, isLoopbackHostHeader, loopbackUrl } from './loopback.ts';
@@ -29,6 +37,7 @@ export interface TaxResearchServerOptions {
   readonly corpus?: CorpusStore;
   readonly bookmarks?: BookmarkStore;
   readonly positions?: PositionStore;
+  readonly licensePublicKey?: string | null;
 }
 
 /** Handle returned after binding the loopback server. */
@@ -101,6 +110,8 @@ function dashboardHtml(state: ServerState): string {
     profile: profile === null ? null : maskEntityProfile(profile),
     sessionToken: state.session.sessionToken,
     csrfToken: state.session.csrfToken,
+    licenseDataDir: state.stores.dataDir,
+    licensePublicKey: state.stores.licensePublicKey,
   });
 }
 
@@ -125,11 +136,17 @@ async function routePost(url: URL, req: IncomingMessage, res: ServerResponse, st
   return handleApiPost(url.pathname, req, res, state.stores);
 }
 
+async function routeAuthorized(req: IncomingMessage, url: URL, res: ServerResponse, state: ServerState): Promise<boolean> {
+  if (req.method === 'GET') return routeGet(url, res, state);
+  if (req.method === 'POST') return await routePost(url, req, res, state);
+  if (req.method === 'DELETE') return handleApiDelete(url, res, state.stores);
+  return false;
+}
+
 async function routeRequest(req: IncomingMessage, res: ServerResponse, state: ServerState): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1');
   if (!authorize(req, url, res, state.session)) return;
-  if (req.method === 'GET' && routeGet(url, res, state)) return;
-  if (req.method === 'POST' && await routePost(url, req, res, state)) return;
+  if (await routeAuthorized(req, url, res, state)) return;
   sendJson(res, HTTP_NOT_FOUND, { error: 'Not found' });
 }
 
@@ -154,11 +171,14 @@ function listenLoopback(server: Server, port: number): Promise<AddressInfo> {
 /** Start the loopback-only (127.0.0.1) Sovereign Tax Research Web UI server. */
 export async function startTaxResearchServer(opts: TaxResearchServerOptions = {}): Promise<StartedServer> {
   const ownsCorpus = opts.corpus === undefined;
+  const workspaceRoot = workspaceFrom(opts);
   const stores: UiStores = {
     corpus: opts.corpus ?? new CorpusStore(opts.dataDir),
     bookmarks: opts.bookmarks ?? new BookmarkStore(opts.dataDir),
     positions: opts.positions ?? new PositionStore(opts.dataDir),
-    workspaceRoot: workspaceFrom(opts),
+    workspaceRoot,
+    dataDir: defaultUiDataDir(opts.dataDir, workspaceRoot),
+    licensePublicKey: resolveUiLicensePublicKey(opts.licensePublicKey),
   };
   const session = createUiSession();
   const state: ServerState = { stores, session, ownsCorpus, shutdown: null };

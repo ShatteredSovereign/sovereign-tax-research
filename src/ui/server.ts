@@ -18,10 +18,17 @@ import {
   type UiStores,
 } from './api-get.ts';
 import { handleApiPost } from './api-post.ts';
-import { sendHtml, sendJson } from './http.ts';
+import { sendHtml, sendJson, sendSessionBootstrap } from './http.ts';
 import { LOOPBACK_BIND, assertUiPort, isAllowedOrigin, isLoopbackHostHeader, loopbackUrl } from './loopback.ts';
 import { renderDashboardHtml } from './render.ts';
-import { createUiSession, hasValidCsrf, hasValidSession, isMutatingMethod, type UiSession } from './session.ts';
+import {
+  createUiSession,
+  hasValidCsrf,
+  hasValidSession,
+  isBrowserPagePath,
+  isMutatingMethod,
+  type UiSession,
+} from './session.ts';
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_UNAUTHORIZED = 401;
@@ -120,8 +127,12 @@ function handleShutdown(res: ServerResponse, state: ServerState): void {
   state.shutdown?.();
 }
 
+function needsSessionBootstrap(req: IncomingMessage, url: URL): boolean {
+  return req.method === 'GET' && isBrowserPagePath(url.pathname) && url.searchParams.has('token');
+}
+
 function routeGet(url: URL, res: ServerResponse, state: ServerState): boolean {
-  if (url.pathname === '/') {
+  if (isBrowserPagePath(url.pathname)) {
     sendHtml(res, dashboardHtml(state), state.session.sessionToken);
     return true;
   }
@@ -146,6 +157,10 @@ async function routeAuthorized(req: IncomingMessage, url: URL, res: ServerRespon
 async function routeRequest(req: IncomingMessage, res: ServerResponse, state: ServerState): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1');
   if (!authorize(req, url, res, state.session)) return;
+  if (needsSessionBootstrap(req, url)) {
+    sendSessionBootstrap(res, state.session.sessionToken);
+    return;
+  }
   if (await routeAuthorized(req, url, res, state)) return;
   sendJson(res, HTTP_NOT_FOUND, { error: 'Not found' });
 }

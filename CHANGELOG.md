@@ -19,6 +19,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Bug fixes
 
+- Honor a fresh `?token=` on the loopback UI even when the browser still holds a stale `str_session` cookie from a previous `str ui` run. A matching token overwrites the HttpOnly cookie and redirects to `/`; a stale cookie alone still returns 401.
 - Refuse What's New state and changelog paths that contain NUL bytes, encoded traversal (`%2e%2e`), vault directory segments, or symlink escapes, while still allowing ancestor OS symlinks such as macOS `/var` -> `/private/var`.
 - Stop `str check-update` from querying the npm registry. Update notes now come only from local changelog data.
 - Fail closed when a cited IRC subsection is not an exact corpus record and is not listed on the parent record, so fabricated cites such as `IRC §179(z)(99)` no longer verify as verbatim.

@@ -6,6 +6,7 @@ import type { IncomingMessage } from 'node:http';
 
 const TOKEN_BYTES = 32;
 const TOKEN_HEX = /^[0-9a-f]{64}$/;
+const SESSION_COOKIE = 'str_session';
 
 /** Cryptographically random session material for one UI process. */
 export interface UiSession {
@@ -38,7 +39,7 @@ function cookieToken(header: string | undefined): string | undefined {
   if (header === undefined) return undefined;
   for (const part of header.split(';')) {
     const [name, ...rest] = part.trim().split('=');
-    if (name === 'str_session') return rest.join('=').trim().toLowerCase();
+    if (name === SESSION_COOKIE) return rest.join('=').trim().toLowerCase();
   }
   return undefined;
 }
@@ -48,12 +49,28 @@ function headerToken(req: IncomingMessage, name: string): string | undefined {
   return typeof raw === 'string' ? raw.trim().toLowerCase() : undefined;
 }
 
-/** Read a presented session token from Authorization, header, cookie, or query. */
+/** Read the `?token=` query value when the parameter is present. */
+export function readQuerySessionToken(url: URL): string | undefined {
+  if (!url.searchParams.has('token')) return undefined;
+  return (url.searchParams.get('token') ?? '').trim().toLowerCase();
+}
+
+/** True for HTML workspace paths that browsers open after `str ui`. */
+export function isBrowserPagePath(pathname: string): boolean {
+  return pathname === '/' || pathname === '/index.html';
+}
+
+/** Build the HttpOnly session cookie that replaces any stale loopback cookie. */
+export function sessionCookieHeader(sessionToken: string): string {
+  return `${SESSION_COOKIE}=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`;
+}
+
+/** Read a presented session token, preferring `?token=` over a stale cookie. */
 export function readSessionToken(req: IncomingMessage, url: URL): string | undefined {
-  return bearerToken(typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined)
+  return readQuerySessionToken(url)
+    ?? bearerToken(typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined)
     ?? headerToken(req, 'x-session-token')
-    ?? cookieToken(typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined)
-    ?? (url.searchParams.get('token') ?? undefined);
+    ?? cookieToken(typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined);
 }
 
 /** True when the request presents the current session token. */

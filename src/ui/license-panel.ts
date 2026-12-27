@@ -97,7 +97,7 @@ export const LICENSE_CLIENT_SCRIPT = `
   async function licenseFetch(method, body) {
     var headers = authHeaders(method === 'GET' ? undefined : { 'content-type': 'application/json' });
     headers['X-CSRF-Token'] = licenseCsrf();
-    var res = await fetch('/api/license', { method: method, headers: headers, body: body ? JSON.stringify(body) : undefined });
+    var res = await fetch('/api/license', { method: method, credentials: 'same-origin', headers: headers, body: body ? JSON.stringify(body) : undefined });
     var parsed = await res.json();
     return { ok: res.ok, body: parsed };
   }

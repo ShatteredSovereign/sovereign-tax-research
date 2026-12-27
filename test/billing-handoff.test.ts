@@ -135,7 +135,11 @@ describe('billing-cli: strictly offline CLI command', () => {
       );
       writeFileSync(pubPath, PUBLIC_RAW);
 
-      const plain = renderBillingCommand(['--license-file', '--json'], { appSlug: 'tax-research', taxPackVersion: '2026.1' });
+      assert.throws(
+        () => renderBillingCommand(['--license-file', '--json'], { appSlug: 'tax-research', taxPackVersion: '2026.1' }),
+        /requires a value/,
+      );
+      const plain = renderBillingCommand(['--json'], { appSlug: 'tax-research', taxPackVersion: '2026.1' });
       assert.ok(plain.includes('"entitlementTier": "free"'));
       assert.ok(plain.includes('"entitledThrough": null'));
 

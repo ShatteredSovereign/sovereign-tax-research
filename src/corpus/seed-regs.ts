@@ -46,6 +46,16 @@ export const SEED_REGS: readonly SeedTemplate[] = [
     ],
     crossLinks: ['IRC §179'], formLines: ['4562:L12'],
   }),
+  {
+    slug: 'prop-reg-1-199a-1', kind: 'treasury_reg', citation: 'Prop. Treas. Reg. §1.199A-1', jurisdiction: 'US',
+    effectiveFrom: '2018-08-16', effectiveTo: null, title: 'Proposed operational rules for the QBI deduction (not final)',
+    body: seedBody([
+      'Prop. Treas. Reg. §1.199A-1 is a proposed regulation and is not final. Proposed regulations do not have the force of final Treasury Regulations and are not binding primary authority.',
+      'Use the final Treas. Reg. §1.199A-1 text for operational QBI computations. Proposed regulation; not final. CPA REVIEW ITEM.',
+    ]),
+    crossLinks: ['Treas. Reg. §1.199A-1', 'IRC §199A'], formLines: ['8995:L1'],
+    cpaReviewRequired: true,
+  },
   regSeed({
     slug: 'reg-1-199a-1', citation: 'Treas. Reg. §1.199A-1', from: '2018-01-01', title: 'Operational rules for the QBI deduction',
     paragraphs: [

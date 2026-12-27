@@ -28,3 +28,21 @@ export class TaxResearchError extends Error {
 export function fail(code: TaxResearchErrorCode, message: string): never {
   throw new TaxResearchError(code, message);
 }
+
+/** Fail-closed CLI contract error (unknown flags, missing values, trailing args). */
+export class CliUsageError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = 'CliUsageError';
+  }
+}
+
+/** Throw a CliUsageError. */
+export function failUsage(message: string): never {
+  throw new CliUsageError(message);
+}
+
+/** True when `err` is a CLI usage error. */
+export function isCliUsageError(err: unknown): err is CliUsageError {
+  return err instanceof CliUsageError;
+}

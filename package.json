@@ -27,8 +27,7 @@
     "cli",
     "nodejs",
     "typescript",
-    "grok build",
-    "cursor"
+    "grok build"
   ],
   "engines": {
     "node": ">=24"

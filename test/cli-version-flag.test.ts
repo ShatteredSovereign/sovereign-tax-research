@@ -65,7 +65,7 @@ describe('str feedback command', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-feedback-'));
     try {
       const out: string[] = [];
-      assert.equal(await runCli(['feedback', '--data-dir', join(dir, 'never')], { stdout: (t) => out.push(t), stderr: () => undefined }), 0);
+      assert.equal(await runCli(['feedback', '--data-dir', join(dir, 'never')], { stdout: (t) => out.push(t), stderr: () => undefined }), 2);
       assert.equal(existsSync(join(dir, 'never')), false);
     } finally {
       removeTempDir(dir);

@@ -6,17 +6,25 @@ import { fileURLToPath } from 'node:url';
 import { OLRC_DOWNLOAD_URL } from '../corpus/pack-builder/index.ts';
 import { findPackageFacts } from '../support/package-facts.ts';
 import { parseArgs } from './args.ts';
-import { CHECK_UPDATE_FAILED, CHECK_UPDATE_OK, checkNpmUpdate, type FetchLike } from './check-update.ts';
+import { runCheckUpdate } from './check-update.ts';
 import { dispatchCommand } from './commands.ts';
+import {
+  assertCommandFlags,
+  assertCommandPositionals,
+  assertHelpPositionals,
+  assertKnownOptionValues,
+  assertMetaTrailing,
+  commandFlagKey,
+  isHelpCommand,
+  isVersionCommand,
+} from './flags.ts';
 import { buildAgeHintLine } from './update-notice.ts';
 import { BILLING_HELP, SUPPORT_INFO_HELP, trySupportOrBillingCommand } from './support-info-cli.ts';
+import { isCliUsageError } from '../core/errors.ts';
+import { runWhatsNew } from './whats-new-cli.ts';
 
 export const CLI_VERSION = findPackageFacts(dirname(fileURLToPath(import.meta.url))).version;
 export const CLI_RELEASE_DATE = '2026-12-26';
-export const CLI_PACKAGE_NAME = 'sovereign-tax-research';
-
-const VERSION_TOKENS: ReadonlySet<string> = new Set(['version', '--version', '-V', '-v']);
-const HELP_TOKENS: ReadonlySet<string> = new Set(['', 'help', '--help', '-h']);
 
 /** Injectable CLI I/O streams and environment hooks. */
 export interface CliIo {
@@ -25,10 +33,11 @@ export interface CliIo {
   readonly isStderrTty?: boolean;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly now?: Date;
-  readonly fetchImpl?: FetchLike;
+  readonly homedir?: string;
+  readonly cwd?: string;
+  readonly changelogMarkdown?: string;
 }
 
-/** Non-intrusive feedback links, matching the sovereign-eforms `feedback` command shape. */
 const FEEDBACK_LINKS = {
   repository: 'https://github.com/ShatteredSovereign/sovereign-tax-research',
   issues: 'https://github.com/ShatteredSovereign/sovereign-tax-research/issues/new/choose',
@@ -52,7 +61,8 @@ Commands:
   str carryforward --from YYYY --to YYYY [--client ID]
   str playbook publish|supersede|reply|assign-client|resolve|alerts|list ...
   str ui [--port 4318] [--data-dir DIR]
-  str check-update
+  str check-update [--from VER] [--to VER] [--json] [--changelog PATH]
+  str whats-new [--dismiss] [--state PATH] [--json]
   str feedback
   str --version | -V | -v
 ${SUPPORT_INFO_HELP}
@@ -77,42 +87,27 @@ function isFailedVerification(cmd: string, result: unknown): boolean {
   return (result as { verified?: boolean }).verified === false;
 }
 
-function isVersionRequest(cmd: string | undefined, flags: ReadonlyMap<string, string>): boolean {
-  return (cmd !== undefined && VERSION_TOKENS.has(cmd)) || flags.has('version');
+function usageExit(io: CliIo, err: unknown): number {
+  io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+  return 2;
 }
 
-function isHelpRequest(cmd: string, flags: ReadonlyMap<string, string>): boolean {
-  return HELP_TOKENS.has(cmd) || flags.has('help');
-}
-
-/** Run the CLI and return a process exit code. */
-export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
-  maybeEmitAgeHint(argv, io);
-  const metaOut = trySupportOrBillingCommand(argv, { appSlug: 'tax-research', taxPackVersion: '2026.1' });
-  if (metaOut !== null) {
-    io.stdout(`${metaOut}\n`);
-    return 0;
-  }
-  const args = parseArgs(argv);
-  const cmd = args.positionals[0];
-  if (isVersionRequest(cmd, args.flags)) {
-    io.stdout(`${CLI_VERSION}\n`);
-    return 0;
-  }
-  if (cmd === undefined || isHelpRequest(cmd, args.flags)) {
-    io.stdout(HELP_TEXT);
-    return 0;
-  }
-  if (cmd === 'feedback') {
-    io.stdout(`${JSON.stringify(FEEDBACK_LINKS, null, 2)}\n`);
-    return 0;
-  }
-  if (cmd === 'check-update') {
-    const res = await checkNpmUpdate(CLI_PACKAGE_NAME, CLI_VERSION, io.fetchImpl);
-    io.stdout(`${JSON.stringify(res, null, 2)}\n`);
-    return res.status === 'error' ? CHECK_UPDATE_FAILED : CHECK_UPDATE_OK;
-  }
-  return runDomainCommand(cmd, args, io);
+function changelogIo(io: CliIo): {
+  stdout: CliIo['stdout'];
+  stderr: CliIo['stderr'];
+  cwd?: string;
+  changelogMarkdown?: string;
+  env?: Readonly<Record<string, string | undefined>>;
+  homedir?: string;
+} {
+  return {
+    stdout: io.stdout,
+    stderr: io.stderr,
+    ...(io.cwd !== undefined ? { cwd: io.cwd } : {}),
+    ...(io.changelogMarkdown !== undefined ? { changelogMarkdown: io.changelogMarkdown } : {}),
+    ...(io.env !== undefined ? { env: io.env } : {}),
+    ...(io.homedir !== undefined ? { homedir: io.homedir } : {}),
+  };
 }
 
 async function runDomainCommand(cmd: string, args: ReturnType<typeof parseArgs>, io: CliIo): Promise<number> {
@@ -121,6 +116,64 @@ async function runDomainCommand(cmd: string, args: ReturnType<typeof parseArgs>,
     io.stdout(`${JSON.stringify(result, null, 2)}\n`);
     return isFailedVerification(cmd, result) ? 1 : 0;
   } catch (err) {
+    if (isCliUsageError(err)) return usageExit(io, err);
+    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+    return 1;
+  }
+}
+
+function handleHelpOrVersion(args: ReturnType<typeof parseArgs>, io: CliIo): number | null {
+  const cmd = args.positionals[0];
+  if (isVersionCommand(cmd, args.flags)) {
+    assertMetaTrailing(args, 'version');
+    io.stdout(`${CLI_VERSION}\n`);
+    return 0;
+  }
+  if (cmd === undefined || isHelpCommand(cmd, args.flags)) {
+    if (cmd === undefined || cmd === 'help' || cmd === '--help' || cmd === '-h') {
+      assertMetaTrailing(args, 'help');
+    } else {
+      assertHelpPositionals(args);
+      const rest = new Map(args.flags);
+      rest.delete('help');
+      rest.delete('json');
+      assertCommandFlags(commandFlagKey(args), rest);
+    }
+    io.stdout(HELP_TEXT);
+    return 0;
+  }
+  return null;
+}
+
+async function dispatchParsed(args: ReturnType<typeof parseArgs>, io: CliIo): Promise<number> {
+  const meta = handleHelpOrVersion(args, io);
+  if (meta !== null) return meta;
+  const cmd = args.positionals[0] ?? '';
+  const key = commandFlagKey(args);
+  assertCommandPositionals(args);
+  assertCommandFlags(key, args.flags);
+  assertKnownOptionValues(key, args.flags);
+  if (cmd === 'feedback') {
+    io.stdout(`${JSON.stringify(FEEDBACK_LINKS, null, 2)}\n`);
+    return 0;
+  }
+  if (cmd === 'check-update') return runCheckUpdate(args, changelogIo(io), CLI_VERSION);
+  if (cmd === 'whats-new') return runWhatsNew(args, changelogIo(io), CLI_VERSION);
+  return runDomainCommand(cmd, args, io);
+}
+
+/** Run the CLI and return a process exit code. */
+export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
+  maybeEmitAgeHint(argv, io);
+  try {
+    const metaOut = trySupportOrBillingCommand(argv, { appSlug: 'tax-research', taxPackVersion: '2026.1' });
+    if (metaOut !== null) {
+      io.stdout(`${metaOut}\n`);
+      return 0;
+    }
+    return await dispatchParsed(parseArgs(argv), io);
+  } catch (err) {
+    if (isCliUsageError(err)) return usageExit(io, err);
     io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
     return 1;
   }

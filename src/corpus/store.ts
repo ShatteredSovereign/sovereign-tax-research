@@ -19,6 +19,7 @@ import {
   loadIndexCache,
   mergeMissingSeedRecords,
   migratePersistedAuthority,
+  overlaySeedVerifiedSubsections,
   openSqliteIndex,
   parseCorpusPackJson,
   parseCorpusPackXml,
@@ -28,7 +29,7 @@ import {
   type SqliteCorpusIndex,
 } from './corpus-backends.ts';
 import { DEFAULT_IMPORT_LIMITS } from './limits.ts';
-import { baseCitation, normalizeCitation } from './normalize.ts';
+import { normalizeCitation, recordMatchesCitation } from './normalize.ts';
 import { appliesToTaxYear, compareApplicability } from './temporal.ts';
 import { buildAuthorityRecord } from './record.ts';
 import { SEED_AUTHORITIES } from './seed.ts';
@@ -83,7 +84,8 @@ export class CorpusStore {
     if (this.sqlite === null) return false;
     const loaded = this.sqlite.loadAll();
     if (loaded.length === 0) return false;
-    for (const rec of loaded) this.records.set(rec.id, withBindingMetadata(rec));
+    const overlaid = overlaySeedVerifiedSubsections(loaded, DEFAULT_IMPORT_LIMITS.maxBodyLen);
+    for (const rec of overlaid) this.records.set(rec.id, withBindingMetadata(rec));
     return true;
   }
 
@@ -116,7 +118,8 @@ export class CorpusStore {
       ? list.map((item, idx) => migratePersistedAuthority(item, idx, DEFAULT_IMPORT_LIMITS.maxBodyLen))
       : parseCorpusPackJson(JSON.stringify(list));
     const merged = legacy ? mergeMissingSeedRecords(loaded, DEFAULT_IMPORT_LIMITS.maxBodyLen) : loaded;
-    for (const rec of merged) this.records.set(rec.id, withBindingMetadata(rec));
+    const overlaid = overlaySeedVerifiedSubsections(merged, DEFAULT_IMPORT_LIMITS.maxBodyLen);
+    for (const rec of overlaid) this.records.set(rec.id, withBindingMetadata(rec));
     this.index = null;
     if (this.dataDir !== null && legacy) {
       renameSync(path, assertInsideRoot(this.dataDir, 'corpus.v1.json.bak'));
@@ -217,17 +220,17 @@ export class CorpusStore {
   /** Find an authority by normalized citation (and optional tax year). */
   findByCitation(citation: string, taxYear?: number): AuthorityRecord | null {
     const norm = normalizeCitation(citation);
-    const base = baseCitation(norm);
     const scoped = Array.from(this.records.values()).filter((r) => taxYear === undefined || appliesToTaxYear(r, taxYear));
     const ranked = taxYear === undefined ? scoped : [...scoped].sort((a, b) => compareApplicability(a, b, taxYear));
-    return ranked.find((r) => r.normalizedCitation === norm) ?? ranked.find((r) => r.normalizedCitation === base) ?? null;
+    return ranked.find((r) => r.normalizedCitation === norm)
+      ?? ranked.find((r) => recordMatchesCitation(r, norm))
+      ?? null;
   }
 
   /** Find all tax-year versions of a citation in the corpus. */
   findAllYearsForCitation(citation: string): AuthorityRecord[] {
     const norm = normalizeCitation(citation);
-    const base = baseCitation(norm);
-    return this.listAll().filter((r) => r.normalizedCitation === norm || r.normalizedCitation === base);
+    return this.listAll().filter((r) => recordMatchesCitation(r, norm));
   }
 
   /** Search the corpus via SQLite FTS5 when available, otherwise BM25. */

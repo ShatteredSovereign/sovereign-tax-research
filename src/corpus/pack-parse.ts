@@ -64,6 +64,7 @@ export function parseJsonAuthority(item: unknown, idx: number, maxBodyLen: numbe
     body: requireString(obj, 'body', idx),
     crossLinks: optionalStringArray(obj['crossLinks']),
     formLines: optionalStringArray(obj['formLines']),
+    verifiedSubsections: optionalStringArray(obj['verifiedSubsections']),
     ...optionalCitator(obj),
   };
   return buildAuthorityRecord(input, maxBodyLen);

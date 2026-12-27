@@ -10,7 +10,7 @@ Small and mid-sized CPA firms pay thousands of dollars per seat each year for le
 
 ## Capabilities
 
-- **Versioned Public-Domain Primary-Authority Corpus & BM25 Search (`src/corpus/`)**: Built-in multi-year (TY2022-TY2026) federal, Circular 230, landmark-case, IRS Publication, Louisiana, and DC **reference summaries**, plus a **metadata-only** FASB ASC / AICPA AU-C/AR-C / GASB citation index (`CPA REVIEW ITEM`). IRS Publications carry the metadata label `Non-binding administrative guidance`; IRC sections and Treasury Regulations carry `Binding primary authority`. Copyrighted standard text is not bundled; licensed users may import a local pack. Full official IRC and Treasury Regulation text is **not** bundled; firms import OLRC USLM Title 26 and eCFR 26 CFR packs built by `str build-pack`.
+- **Versioned Public-Domain Primary-Authority Corpus & BM25 Search (`src/corpus/`)**: Built-in multi-year (TY2022-TY2026) federal, Circular 230, landmark-case, IRS Publication, Louisiana, and DC **reference summaries**, plus a **metadata-only** FASB ASC / AICPA AU-C/AR-C / GASB citation index (`CPA REVIEW ITEM`). IRS Publications carry the metadata label `Non-binding administrative guidance`; IRC sections and final Treasury Regulations carry `Binding primary authority`; proposed Treasury Regulations carry `Proposed regulation; not final.`; Supreme Court opinions carry `Binding nationwide`; Federal Circuit opinions carry `Binding in circuit`. Copyrighted standard text is not bundled; licensed users may import a local pack. Full official IRC and Treasury Regulation text is **not** bundled; firms import OLRC USLM Title 26 and eCFR 26 CFR packs built by `str build-pack`.
 - **Deterministic Citation Verifier (`src/verifier/`)**: Parses citations from any draft memo or BYOK AI synthesis and verifies every citation verbatim against the local corpus for the target tax year. Hallucinated, stale, or missing citations **fail closed** (`verified: false`).
 - **Multi-Partner Ownership Chain, Per-Partner Playbooks & Staff Debate (`src/positions/`)**: Three-layer resolution (`firm_mandatory` > `client_override` > `partner_playbook`), automatic Partner-Transfer Conflict Detection, threaded staff counter-citations with `needsReview` flags, immutable `supersede` history (never overwrites), and stale-guidance alerts on open returns.
 - **Client-Pinned Research Bookmarks & Next-Year Carryforward (`src/bookmarks/`)**: Pin authorities directly to a client file with preparer notes, carry forward permanent positions with automatic SHA-256 law-change alerts, and export deterministic IRC §6694 audit-defense workpapers (Markdown + JSON + SHA-256).
@@ -27,12 +27,14 @@ npx str verify-memo --text "Relying on IRC §179 and LA R.S. 47:32." --year 2026
 npx str build-pack --source uslm --file title26.xml --out title26-pack --year 2026
 npx str import-pack --file title26-pack
 npx str ui --port 4318
+npx str check-update --from 0.0.0 --to 0.1.0
+npx str whats-new
 ```
 
 ## Security & Zero-Telemetry Guarantee
 
 - Zero runtime dependencies (`package.json` has no `dependencies`).
-- Zero background network calls; `str check-update` is strictly manual opt-in.
+- Zero background network calls; `str check-update` and `str whats-new` are strictly user-initiated and read local `CHANGELOG.md` only.
 - Offline >90-day build-age hint prints only on interactive TTY `stderr` (never in CI, pipes, or `--json`).
 - Loopback-only Web UI (`127.0.0.1`), atomic temp-file + `fsync` + rename persistence, symlink/traversal rejection, and invisible-Unicode sanitization.
 

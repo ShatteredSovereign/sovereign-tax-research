@@ -1,7 +1,14 @@
 /**
  * Core utilities barrel export.
  */
-export { TaxResearchError, fail, type TaxResearchErrorCode } from './errors.ts';
+export {
+  CliUsageError,
+  TaxResearchError,
+  fail,
+  failUsage,
+  isCliUsageError,
+  type TaxResearchErrorCode,
+} from './errors.ts';
 export {
   assertInsideRoot,
   ensureSafeDir,

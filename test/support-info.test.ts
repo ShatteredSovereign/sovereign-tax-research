@@ -423,8 +423,7 @@ describe('support info: CLI and UI', () => {
       assert.equal(out.includes(dir), false);
       const noPub = renderSupportInfoCommand(['--license-file', f], { taxPackVersion: 'n/a' });
       assert.match(noPub, /licenseType: community/);
-      const dangling = renderSupportInfoCommand(['--license-file'], { taxPackVersion: 'n/a' });
-      assert.match(dangling, /licenseType: community/);
+      assert.throws(() => renderSupportInfoCommand(['--license-file'], { taxPackVersion: 'n/a' }), /requires a value/);
       const missing = renderSupportInfoCommand(['--license-file', join(dir, 'nope'), '--public-key-file', pub], { taxPackVersion: 'n/a' });
       assert.match(missing, /licenseType: community/);
     } finally {

@@ -3,9 +3,11 @@
  * Maps equivalent forms (IRC 179, §179, 26 U.S.C. 179, Sec. 179) to a canonical key.
  */
 import { sanitizeUnicode } from '../core/index.ts';
+import type { AuthorityRecord } from './types.ts';
 
 const IRC_PREFIX_RE = /^(?:26\s*u\.?s\.?c\.?a?\.?|i\.?r\.?c\.?|internal\s+revenue\s+code|sec(?:tion)?\.?)\s*§?\s*([0-9]+[a-z]?(?:\([a-z0-9]+\))*)$/i;
 const BARE_SECTION_RE = /^§\s*([0-9]+[a-z]?(?:\([a-z0-9]+\))*)$/i;
+const PROP_TREAS_REG_RE = /^(?:prop(?:osed)?\.?)\s+(?:26\s*c\.?f\.?r\.?|treas(?:ury)?\.?\s*reg(?:s|ulation)?\.?)\s*§?\s*([0-9]+\.[0-9]+[a-z0-9()]*-[0-9]+[a-z]?(?:\([a-z0-9]+\))*)$/i;
 const TREAS_REG_RE = /^(?:26\s*c\.?f\.?r\.?|treas(?:ury)?\.?\s*reg(?:s|ulation)?\.?)\s*§?\s*([0-9]+\.[0-9]+[a-z0-9()]*-[0-9]+[a-z]?(?:\([a-z0-9]+\))*)$/i;
 const REV_RUL_RE = /^rev(?:enue)?\.?\s*rul(?:ing)?\.?\s*([0-9]{2,4}-[0-9]+)$/i;
 const REV_PROC_RE = /^rev(?:enue)?\.?\s*proc(?:edure)?\.?\s*([0-9]{2,4}-[0-9]+)$/i;
@@ -45,9 +47,17 @@ function canonReporter(raw: string): string {
   return 'F.4th';
 }
 
-function matchFederalCitation(clean: string): string | null {
+function matchTreasuryReg(clean: string): string | null {
+  const proposed = PROP_TREAS_REG_RE.exec(clean);
+  if (proposed !== null) return `Prop. Treas. Reg. §${proposed[1]}`;
   const reg = TREAS_REG_RE.exec(clean);
   if (reg !== null) return `Treas. Reg. §${reg[1]}`;
+  return null;
+}
+
+function matchFederalCitation(clean: string): string | null {
+  const treas = matchTreasuryReg(clean);
+  if (treas !== null) return treas;
   const circ = CIRC_RE.exec(clean);
   if (circ !== null) return `Circular 230 §${circ[1]}`;
   const irc = IRC_PREFIX_RE.exec(clean) ?? BARE_SECTION_RE.exec(clean);
@@ -125,4 +135,23 @@ export function baseCitation(normalized: string): string {
 /** Normalize a tax form line identifier (e.g. "1040:L13", "LA-IT540:L10"). */
 export function normalizeFormLine(raw: string): string {
   return collapseSpaces(raw).toUpperCase().replace(/\s+/g, '');
+}
+
+const SUBSECTION_RE = /\([a-z0-9]+\)/i;
+
+function listedSubsection(parent: AuthorityRecord, citedNorm: string): boolean {
+  const listed: readonly string[] = Array.isArray(parent.verifiedSubsections) ? parent.verifiedSubsections : [];
+  if (listed.length === 0) return false;
+  return listed.some((item) => normalizeCitation(item) === citedNorm || item === citedNorm);
+}
+
+/**
+ * Fail-closed subsection matching. A cited subsection verifies only when an
+ * exact record exists or the parent record lists that subsection as verified.
+ */
+export function recordMatchesCitation(rec: AuthorityRecord, citedNorm: string): boolean {
+  if (rec.normalizedCitation === citedNorm) return true;
+  if (!SUBSECTION_RE.test(citedNorm)) return false;
+  if (rec.normalizedCitation !== baseCitation(citedNorm)) return false;
+  return listedSubsection(rec, citedNorm);
 }

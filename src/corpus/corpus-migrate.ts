@@ -91,6 +91,27 @@ function preserveStoredSha256(rec: AuthorityRecord, obj: Record<string, unknown>
   return { ...rec, sha256: stored };
 }
 
+function overlayVerifiedSubsections(current: AuthorityRecord, seed: AuthorityRecord): AuthorityRecord {
+  const listed: readonly string[] = Array.isArray(current.verifiedSubsections) ? current.verifiedSubsections : [];
+  if (listed.length > 0 || seed.verifiedSubsections.length === 0) return current;
+  return { ...current, verifiedSubsections: seed.verifiedSubsections };
+}
+
+/** Copy seed verified-subsection lists onto matching ids that do not already list any. */
+export function overlaySeedVerifiedSubsections(
+  existing: readonly AuthorityRecord[],
+  maxBodyLen: number,
+): AuthorityRecord[] {
+  const seeds = new Map(SEED_AUTHORITIES.map((item) => {
+    const rec = buildAuthorityRecord(item, maxBodyLen);
+    return [rec.id, rec] as const;
+  }));
+  return existing.map((rec) => {
+    const seed = seeds.get(rec.id);
+    return seed === undefined ? rec : overlayVerifiedSubsections(rec, seed);
+  });
+}
+
 /** Add built-in seed records whose ids are absent, leaving existing records untouched. */
 export function mergeMissingSeedRecords(
   existing: readonly AuthorityRecord[],
@@ -100,7 +121,9 @@ export function mergeMissingSeedRecords(
   for (const rec of existing) byId.set(rec.id, rec);
   for (const item of SEED_AUTHORITIES) {
     const rec = buildAuthorityRecord(item, maxBodyLen);
-    if (!byId.has(rec.id)) byId.set(rec.id, rec);
+    const current = byId.get(rec.id);
+    if (current === undefined) byId.set(rec.id, rec);
+    else byId.set(rec.id, overlayVerifiedSubsections(current, rec));
   }
   return Array.from(byId.values());
 }

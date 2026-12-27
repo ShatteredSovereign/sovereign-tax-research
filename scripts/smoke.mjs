@@ -32,7 +32,9 @@ try {
 
   const started = await startTaxResearchServer({ dataDir: join(dir, 'tax-research'), workspaceRoot: dir, port: 0 });
   try {
-    const htmlRes = await fetch(`${started.url}/?token=${started.sessionToken}`);
+    const boot = await fetch(`${started.url}/?token=${started.sessionToken}`, { redirect: 'manual' });
+    assert.equal(boot.status, 302);
+    const htmlRes = await fetch(started.url, { headers: { Cookie: `str_session=${started.sessionToken}` } });
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.ok(html.includes('Sovereign Tax Research'));

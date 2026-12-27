@@ -1,7 +1,8 @@
 /**
  * Zero-dependency browser script for Dark/Light toggle, Ctrl+K quick jump,
  * entity setup, live authority search, citation verification, bookmarks, memos,
- * and Replay Tutorial modal. Auth and CSRF tokens come from same-origin meta tags.
+ * and Replay Tutorial modal. After bootstrap the HttpOnly session cookie authenticates
+ * API calls; the CSRF token comes from a same-origin meta tag.
  */
 import type { TutorialStep } from '../module-contract/index.ts';
 import { LICENSE_CLIENT_SCRIPT } from './license-panel.ts';
@@ -38,19 +39,19 @@ const WORKFLOW_JS = `
     var el = document.querySelector('meta[name="' + name + '"]');
     return el ? el.getAttribute('content') || '' : '';
   }
-  var sessionToken = meta('str-session');
+  try { sessionStorage.removeItem('str-session'); sessionStorage.removeItem('str_session'); sessionStorage.removeItem('sessionToken'); } catch (_err) {}
   var csrfToken = meta('str-csrf');
   function authHeaders(extra) {
-    var h = { 'Authorization': 'Bearer ' + sessionToken, 'X-CSRF-Token': csrfToken };
+    var h = { 'X-CSRF-Token': csrfToken };
     if (extra) { for (var k in extra) h[k] = extra[k]; }
     return h;
   }
   async function apiGet(path) {
-    var res = await fetch(path, { headers: authHeaders() });
+    var res = await fetch(path, { credentials: 'same-origin', headers: authHeaders() });
     return res.json();
   }
   async function apiPost(path, body) {
-    var res = await fetch(path, { method: 'POST', headers: authHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}) });
+    var res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: authHeaders({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}) });
     return res.json();
   }
   function activeClient() {

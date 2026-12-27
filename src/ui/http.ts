@@ -3,9 +3,11 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { redactTaxIds } from '../profile/index.ts';
+import { sessionCookieHeader } from './session.ts';
 
 const MAX_BODY_BYTES = 1_048_576;
 const HTTP_OK = 200;
+const HTTP_FOUND = 302;
 const CSP = [
   "default-src 'none'",
   "script-src 'unsafe-inline'",
@@ -38,10 +40,18 @@ export function sendJson(res: ServerResponse, status: number, body: unknown): vo
 export function sendHtml(res: ServerResponse, html: string, sessionToken?: string): void {
   setSecurityHeaders(res);
   if (sessionToken !== undefined) {
-    res.setHeader('Set-Cookie', `str_session=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`);
+    res.setHeader('Set-Cookie', sessionCookieHeader(sessionToken));
   }
   res.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8' });
   res.end(redactTaxIds(html));
+}
+
+/** Set the session cookie and redirect so the browser drops `?token=` from the URL. */
+export function sendSessionBootstrap(res: ServerResponse, sessionToken: string): void {
+  setSecurityHeaders(res);
+  res.setHeader('Set-Cookie', sessionCookieHeader(sessionToken));
+  res.writeHead(HTTP_FOUND, { Location: '/' });
+  res.end();
 }
 
 /** Read a bounded UTF-8 request body. */

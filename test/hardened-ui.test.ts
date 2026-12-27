@@ -33,7 +33,10 @@ describe('hardened loopback UI', () => {
       assert.equal((await fetch(started.url)).status, 401);
       assert.equal((await fetch(`${started.url}/api/summary`)).status, 401);
 
-      const home = await fetch(`${started.url}/?token=${started.sessionToken}`);
+      const boot = await fetch(`${started.url}/?token=${started.sessionToken}`, { redirect: 'manual' });
+      assert.equal(boot.status, 302);
+      assert.equal(boot.headers.get('location'), '/');
+      const home = await fetch(started.url, { headers: { Cookie: `str_session=${started.sessionToken}` } });
       assert.equal(home.status, 200);
       const html = await home.text();
       assert.ok(html.includes('Tax Authority Search'));
@@ -133,12 +136,14 @@ describe('hardened loopback UI', () => {
     try {
       const started = await waitForJson(child);
       assert.equal(started.bind, '127.0.0.1');
-      const home = await fetch(started.url);
-      assert.equal(home.status, 200);
       const token = new URL(started.url).searchParams.get('token') ?? '';
+      const origin = `http://127.0.0.1:${String(started.port)}`;
+      const boot = await fetch(started.url, { redirect: 'manual' });
+      assert.equal(boot.status, 302);
+      const home = await fetch(`${origin}/`, { headers: { Cookie: `str_session=${token}` } });
+      assert.equal(home.status, 200);
       const html = await home.text();
       const csrf = /name="str-csrf" content="([0-9a-f]+)"/.exec(html)?.[1] ?? '';
-      const origin = `http://127.0.0.1:${String(started.port)}`;
       const shut = await fetch(`${origin}/api/shutdown`, {
         method: 'POST',
         headers: {

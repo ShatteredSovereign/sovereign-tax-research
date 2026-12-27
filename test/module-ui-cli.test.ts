@@ -59,7 +59,9 @@ describe('module contract, RBAC, Flagship Web UI, and CLI', () => {
       Origin: started.url,
     };
     try {
-      const home = await fetch(`${started.url}/?token=${started.sessionToken}`);
+      const boot = await fetch(`${started.url}/?token=${started.sessionToken}`, { redirect: 'manual' });
+      assert.equal(boot.status, 302);
+      const home = await fetch(started.url, { headers: { Cookie: `str_session=${started.sessionToken}` } });
       assert.equal(home.status, 200);
       assert.equal(home.headers.get('x-frame-options'), 'DENY');
       assert.equal(home.headers.get('x-content-type-options'), 'nosniff');

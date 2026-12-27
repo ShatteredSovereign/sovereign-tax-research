@@ -233,7 +233,7 @@ describe('str license CLI and UI', () => {
     const dataDir = resolveModuleDataDir(root);
     const server = await startTaxResearchServer({ dataDir, workspaceRoot: root, port: 0, licensePublicKey: PUBLIC_RAW });
     try {
-      const html = await (await fetch(`${server.url}/?token=${server.sessionToken}`)).text();
+      const html = await (await fetch(server.url, { headers: { Cookie: `str_session=${server.sessionToken}` } })).text();
       assert.match(html, /License &amp; Updates/);
       assert.match(html, /Activate Offline/);
       assert.match(html, /name="licenseKey"/);
@@ -272,7 +272,7 @@ describe('str license CLI and UI', () => {
       assert.equal(activated.status, 'active');
       assert.equal(JSON.stringify(activated).includes(key), false);
       assert.equal(JSON.stringify(activated).includes('buyer@example.com'), false);
-      const afterHtml = await (await fetch(`${server.url}/?token=${server.sessionToken}`)).text();
+      const afterHtml = await (await fetch(server.url, { headers: { Cookie: `str_session=${server.sessionToken}` } })).text();
       assert.equal(afterHtml.includes(key), false);
       assert.equal(afterHtml.includes('buyer@example.com'), false);
       assert.match(afterHtml, /Key fingerprint/);

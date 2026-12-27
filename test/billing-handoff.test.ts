@@ -226,7 +226,7 @@ describe('sovereign-tax-research CLI + UI billing integration', () => {
     assert.equal(parsed.manageSubscriptionUrl, 'https://infinitesystems.org/account?action=manage-subscription&source=in_app&app=tax-research');
   });
 
-  it('includes License & Billing handoff links in Local Web UI HTML', () => {
+  it('includes License & Billing handoff links in the local Web UI HTML', () => {
     const html = renderDashboardHtml({
       authorities: [],
       bookmarks: [],

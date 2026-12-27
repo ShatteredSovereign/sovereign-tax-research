@@ -15,7 +15,7 @@ const SHORT_FLAGS: ReadonlyMap<string, string> = new Map([
   ['-v', 'version'],
   ['-V', 'version'],
 ]);
-const BOOLEAN_FLAGS: ReadonlySet<string> = new Set(['help', 'version', 'json', 'dismiss', 'needs-review']);
+const BOOLEAN_FLAGS: ReadonlySet<string> = new Set(['help', 'version', 'json', 'dismiss', 'needs-review', 'no-open']);
 
 function consumeLongFlag(argv: readonly string[], idx: number, flags: Map<string, string>): number {
   const tok = argv[idx] ?? '';

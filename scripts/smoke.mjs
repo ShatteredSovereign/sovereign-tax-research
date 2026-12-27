@@ -30,17 +30,28 @@ try {
   const wp = run(['bookmark', 'workpaper', '--client', 'c1', '--year', '2026']);
   assert.equal(wp.bookmarkCount, 1);
 
-  const { server, url } = await startTaxResearchServer({ dataDir: join(dir, 'tax-research'), port: 0 });
+  const started = await startTaxResearchServer({ dataDir: join(dir, 'tax-research'), workspaceRoot: dir, port: 0 });
   try {
-    const htmlRes = await fetch(url);
+    const htmlRes = await fetch(`${started.url}/?token=${started.sessionToken}`);
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.ok(html.includes('Sovereign Tax Research'));
-    const sum = await (await fetch(`${url}/api/summary`)).json();
+    const sum = await (await fetch(`${started.url}/api/summary?clientId=c1`, {
+      headers: { Authorization: `Bearer ${started.sessionToken}` },
+    })).json();
     assert.ok(sum.authoritiesCount >= 18);
     assert.equal(sum.bookmarksCount, 1);
+    const shut = await fetch(`${started.url}/api/shutdown`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${started.sessionToken}`,
+        'X-CSRF-Token': started.csrfToken,
+        Origin: started.url,
+      },
+    });
+    assert.equal(shut.status, 200);
   } finally {
-    await new Promise((r) => server.close(r));
+    await started.close();
   }
   console.log('smoke: PASS (standalone CLI + Flagship Web UI + sovereign.tax-research.v1)');
 } finally {

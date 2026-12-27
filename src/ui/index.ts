@@ -9,3 +9,5 @@ export {
 } from './brand.ts';
 export { renderDashboardHtml, type DashboardViewModel } from './render.ts';
 export { startTaxResearchServer, type StartedServer, type TaxResearchServerOptions } from './server.ts';
+export { createUiSession, type UiSession } from './session.ts';
+export { assertUiPort, loopbackUrl } from './loopback.ts';

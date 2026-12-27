@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { OLRC_DOWNLOAD_URL } from '../corpus/pack-builder/index.ts';
 import { findPackageFacts } from '../support/package-facts.ts';
 import { parseArgs } from './args.ts';
-import { runCheckUpdate } from './check-update.ts';
 import { dispatchCommand } from './commands.ts';
+import { dispatchMetaCommand } from './meta-commands.ts';
 import {
   assertCommandFlags,
   assertCommandPositionals,
@@ -21,7 +21,7 @@ import {
 import { buildAgeHintLine } from './update-notice.ts';
 import { BILLING_HELP, SUPPORT_INFO_HELP, trySupportOrBillingCommand } from './support-info-cli.ts';
 import { isCliUsageError } from '../core/errors.ts';
-import { runWhatsNew } from './whats-new-cli.ts';
+import { redactTaxIds } from '../profile/index.ts';
 
 export const CLI_VERSION = findPackageFacts(dirname(fileURLToPath(import.meta.url))).version;
 export const CLI_RELEASE_DATE = '2026-12-26';
@@ -37,12 +37,6 @@ export interface CliIo {
   readonly cwd?: string;
   readonly changelogMarkdown?: string;
 }
-
-const FEEDBACK_LINKS = {
-  repository: 'https://github.com/ShatteredSovereign/sovereign-tax-research',
-  issues: 'https://github.com/ShatteredSovereign/sovereign-tax-research/issues/new/choose',
-  star: 'https://github.com/ShatteredSovereign/sovereign-tax-research',
-} as const;
 
 const HELP_TEXT = `sovereign-tax-research (str) v${CLI_VERSION}
 Offline primary-authority tax research, deterministic citation verification, client bookmarks, and partner playbooks.
@@ -60,7 +54,7 @@ Commands:
   str bookmark workpaper --client ID --year YYYY
   str carryforward --from YYYY --to YYYY [--client ID]
   str playbook publish|supersede|reply|assign-client|resolve|alerts|list ...
-  str ui [--port 4318] [--data-dir DIR]
+  str ui [--port 0] [--no-open] [--data-dir DIR]
   str check-update [--from VER] [--to VER] [--json] [--changelog PATH]
   str whats-new [--dismiss] [--state PATH] [--json]
   str feedback
@@ -88,36 +82,18 @@ function isFailedVerification(cmd: string, result: unknown): boolean {
 }
 
 function usageExit(io: CliIo, err: unknown): number {
-  io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+  io.stderr(`Error: ${redactTaxIds(err instanceof Error ? err.message : String(err))}\n`);
   return 2;
-}
-
-function changelogIo(io: CliIo): {
-  stdout: CliIo['stdout'];
-  stderr: CliIo['stderr'];
-  cwd?: string;
-  changelogMarkdown?: string;
-  env?: Readonly<Record<string, string | undefined>>;
-  homedir?: string;
-} {
-  return {
-    stdout: io.stdout,
-    stderr: io.stderr,
-    ...(io.cwd !== undefined ? { cwd: io.cwd } : {}),
-    ...(io.changelogMarkdown !== undefined ? { changelogMarkdown: io.changelogMarkdown } : {}),
-    ...(io.env !== undefined ? { env: io.env } : {}),
-    ...(io.homedir !== undefined ? { homedir: io.homedir } : {}),
-  };
 }
 
 async function runDomainCommand(cmd: string, args: ReturnType<typeof parseArgs>, io: CliIo): Promise<number> {
   try {
     const result = await dispatchCommand(cmd, args);
-    io.stdout(`${JSON.stringify(result, null, 2)}\n`);
+    io.stdout(`${redactTaxIds(JSON.stringify(result, null, 2))}\n`);
     return isFailedVerification(cmd, result) ? 1 : 0;
   } catch (err) {
     if (isCliUsageError(err)) return usageExit(io, err);
-    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+    io.stderr(`Error: ${redactTaxIds(err instanceof Error ? err.message : String(err))}\n`);
     return 1;
   }
 }
@@ -153,12 +129,8 @@ async function dispatchParsed(args: ReturnType<typeof parseArgs>, io: CliIo): Pr
   assertCommandPositionals(args);
   assertCommandFlags(key, args.flags);
   assertKnownOptionValues(key, args.flags);
-  if (cmd === 'feedback') {
-    io.stdout(`${JSON.stringify(FEEDBACK_LINKS, null, 2)}\n`);
-    return 0;
-  }
-  if (cmd === 'check-update') return runCheckUpdate(args, changelogIo(io), CLI_VERSION);
-  if (cmd === 'whats-new') return runWhatsNew(args, changelogIo(io), CLI_VERSION);
+  const metaCmd = await dispatchMetaCommand(cmd, args, io, CLI_VERSION);
+  if (metaCmd !== null) return metaCmd;
   return runDomainCommand(cmd, args, io);
 }
 
@@ -174,7 +146,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     return await dispatchParsed(parseArgs(argv), io);
   } catch (err) {
     if (isCliUsageError(err)) return usageExit(io, err);
-    io.stderr(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
+    io.stderr(`Error: ${redactTaxIds(err instanceof Error ? err.message : String(err))}\n`);
     return 1;
   }
 }

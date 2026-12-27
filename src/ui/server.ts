@@ -3,22 +3,28 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { dirname } from 'node:path';
 import { BookmarkStore } from '../bookmarks/index.ts';
-import { parseJsonSafe } from '../core/index.ts';
 import { CorpusStore } from '../corpus/index.ts';
 import { PositionStore } from '../positions/index.ts';
-import { verifyMemoCitations } from '../verifier/index.ts';
+import { loadEntityProfile, maskEntityProfile, redactTaxIds, resolveActiveClientId } from '../profile/index.ts';
+import { bookmarksForClient, handleApiGet, positionsForClient, type UiStores } from './api-get.ts';
+import { handleApiPost } from './api-post.ts';
+import { sendHtml, sendJson } from './http.ts';
+import { LOOPBACK_BIND, assertUiPort, isAllowedOrigin, isLoopbackHostHeader, loopbackUrl } from './loopback.ts';
 import { renderDashboardHtml } from './render.ts';
+import { createUiSession, hasValidCsrf, hasValidSession, isMutatingMethod, type UiSession } from './session.ts';
 
-const MAX_BODY_BYTES = 1_048_576;
-const DEFAULT_TAX_YEAR = 2026;
-const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
+const HTTP_OK = 200;
 
 /** Configuration options for startTaxResearchServer. */
 export interface TaxResearchServerOptions {
   readonly dataDir?: string;
+  readonly workspaceRoot?: string;
   readonly port?: number;
   readonly corpus?: CorpusStore;
   readonly bookmarks?: BookmarkStore;
@@ -30,141 +36,147 @@ export interface StartedServer {
   readonly server: Server;
   readonly url: string;
   readonly port: number;
+  readonly sessionToken: string;
+  readonly csrfToken: string;
+  readonly close: () => Promise<void>;
 }
 
-function setSecurityHeaders(res: ServerResponse): void {
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('Cache-Control', 'no-store');
+interface ServerState {
+  readonly stores: UiStores;
+  readonly session: UiSession;
+  readonly ownsCorpus: boolean;
+  shutdown: (() => void) | null;
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  setSecurityHeaders(res);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
-  res.end(`${JSON.stringify(body)}\n`);
+function workspaceFrom(opts: TaxResearchServerOptions): string {
+  if (opts.workspaceRoot !== undefined) return opts.workspaceRoot;
+  if (opts.dataDir !== undefined) return dirname(opts.dataDir);
+  return '.sovereign-tax-research';
 }
 
-function sendHtml(res: ServerResponse, html: string): void {
-  setSecurityHeaders(res);
-  res.writeHead(HTTP_OK, { 'content-type': 'text/html; charset=utf-8' });
-  res.end(html);
+function closeOwnedCorpus(state: ServerState): void {
+  if (state.ownsCorpus) state.stores.corpus.close();
 }
 
-function readRequestBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolveBody, rejectBody) => {
-    let bytes = 0;
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => {
-      bytes += chunk.length;
-      if (bytes > MAX_BODY_BYTES) {
-        rejectBody(new Error('Request body too large'));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => { resolveBody(Buffer.concat(chunks).toString('utf8')); });
-    req.on('error', rejectBody);
+function closeServer(server: Server): Promise<void> {
+  return new Promise((resolveClose) => {
+    server.closeAllConnections();
+    server.close(() => { resolveClose(); });
   });
 }
 
-interface ServerStores {
-  readonly corpus: CorpusStore;
-  readonly bookmarks: BookmarkStore;
-  readonly positions: PositionStore;
+function reject(res: ServerResponse, status: number, error: string): void {
+  sendJson(res, status, { error });
 }
 
-async function handleApiPost(pathname: string, req: IncomingMessage, res: ServerResponse, stores: ServerStores): Promise<boolean> {
-  if (pathname !== '/api/verify-memo') return false;
-  const raw = await readRequestBody(req);
-  const parsed = parseJsonSafe(raw) as { memoText?: unknown; taxYear?: unknown };
-  const memoText = typeof parsed.memoText === 'string' ? parsed.memoText : '';
-  const taxYear = typeof parsed.taxYear === 'number' ? parsed.taxYear : DEFAULT_TAX_YEAR;
-  sendJson(res, HTTP_OK, verifyMemoCitations(memoText, stores.corpus, taxYear));
-  return true;
-}
-
-function parseOptYear(raw: string | null): { taxYear?: number } {
-  if (raw === null || raw.length === 0) return {};
-  const n = Number(raw);
-  return Number.isSafeInteger(n) ? { taxYear: n } : {};
-}
-
-const GET_HANDLERS: ReadonlyMap<string, (url: URL, stores: ServerStores) => unknown> = new Map<string, (url: URL, stores: ServerStores) => unknown>([
-  ['/api/summary', (_u, s) => ({
-    authoritiesCount: s.corpus.listAll().length,
-    bookmarksCount: s.bookmarks.listAll().length,
-    positionsCount: s.positions.listPositions().length,
-    staleAlertsCount: s.positions.listStaleReturnAlerts().length,
-  })],
-  ['/api/search', (u, s) => {
-    const q = u.searchParams.get('q') ?? '';
-    return { query: q, results: s.corpus.search(q, parseOptYear(u.searchParams.get('taxYear'))) };
-  }],
-  ['/api/form-line', (u, s) => {
-    const line = u.searchParams.get('line') ?? '';
-    return { line, authorities: s.corpus.findForFormLine(line) };
-  }],
-]);
-
-function handleApiGet(url: URL, res: ServerResponse, stores: ServerStores): boolean {
-  const fn = GET_HANDLERS.get(url.pathname);
-  if (fn === undefined) return false;
-  sendJson(res, HTTP_OK, fn(url, stores));
-  return true;
-}
-
-function closeOwnedCorpus(ownsCorpus: boolean, corpus: CorpusStore): void {
-  if (ownsCorpus) corpus.close();
-}
-
-/** Start the loopback-only (127.0.0.1) Sovereign Tax Research Web UI server. */
-export function startTaxResearchServer(opts: TaxResearchServerOptions = {}): Promise<StartedServer> {
-  const ownsCorpus = opts.corpus === undefined;
-  const stores: ServerStores = {
-    corpus: opts.corpus ?? new CorpusStore(opts.dataDir),
-    bookmarks: opts.bookmarks ?? new BookmarkStore(opts.dataDir),
-    positions: opts.positions ?? new PositionStore(opts.dataDir),
-  };
-  const server = createServer((req, res) => {
-    void dispatchRequest(req, res, stores);
-  });
-  server.on('close', () => { closeOwnedCorpus(ownsCorpus, stores.corpus); });
-  return new Promise((resolveStart, rejectStart) => {
-    server.once('error', (err) => {
-      closeOwnedCorpus(ownsCorpus, stores.corpus);
-      rejectStart(err);
-    });
-    server.listen(opts.port ?? 0, '127.0.0.1', () => {
-      const addr = server.address() as AddressInfo;
-      resolveStart({ server, port: addr.port, url: `http://127.0.0.1:${addr.port}` });
-    });
-  });
-}
-
-async function routeRequest(req: IncomingMessage, res: ServerResponse, stores: ServerStores): Promise<void> {
-  const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-  if (req.method === 'GET') {
-    if (url.pathname === '/') {
-      sendHtml(res, renderDashboardHtml({
-        authorities: stores.corpus.listAll(),
-        bookmarks: stores.bookmarks.listAll(),
-        positions: stores.positions.listPositions(),
-        staleAlerts: stores.positions.listStaleReturnAlerts(),
-      }));
-      return;
-    }
-    if (handleApiGet(url, res, stores)) return;
+function authorize(req: IncomingMessage, url: URL, res: ServerResponse, session: UiSession): boolean {
+  if (!isLoopbackHostHeader(req.headers.host)) {
+    reject(res, HTTP_BAD_REQUEST, 'Loopback Host header required');
+    return false;
   }
-  if (req.method === 'POST' && await handleApiPost(url.pathname, req, res, stores)) return;
+  if (!hasValidSession(req, url, session)) {
+    reject(res, HTTP_UNAUTHORIZED, 'Session token required');
+    return false;
+  }
+  if (!isMutatingMethod(req.method)) return true;
+  if (!isAllowedOrigin(typeof req.headers.origin === 'string' ? req.headers.origin : undefined)) {
+    reject(res, HTTP_FORBIDDEN, 'Origin rejected');
+    return false;
+  }
+  if (!hasValidCsrf(req, session)) {
+    reject(res, HTTP_FORBIDDEN, 'CSRF token required');
+    return false;
+  }
+  return true;
+}
+
+function dashboardHtml(state: ServerState): string {
+  const profile = loadEntityProfile(state.stores.workspaceRoot);
+  const clientId = resolveActiveClientId(profile);
+  return renderDashboardHtml({
+    authorities: state.stores.corpus.listAll(),
+    bookmarks: bookmarksForClient(state.stores.bookmarks.listAll(), clientId),
+    positions: positionsForClient(state.stores.positions.listPositions(), clientId),
+    staleAlerts: state.stores.positions.listStaleReturnAlerts(clientId.length > 0 ? clientId : undefined),
+    profile: profile === null ? null : maskEntityProfile(profile),
+    sessionToken: state.session.sessionToken,
+    csrfToken: state.session.csrfToken,
+  });
+}
+
+function handleShutdown(res: ServerResponse, state: ServerState): void {
+  sendJson(res, HTTP_OK, { ok: true, shuttingDown: true });
+  state.shutdown?.();
+}
+
+function routeGet(url: URL, res: ServerResponse, state: ServerState): boolean {
+  if (url.pathname === '/') {
+    sendHtml(res, dashboardHtml(state), state.session.sessionToken);
+    return true;
+  }
+  return handleApiGet(url, res, state.stores);
+}
+
+async function routePost(url: URL, req: IncomingMessage, res: ServerResponse, state: ServerState): Promise<boolean> {
+  if (url.pathname === '/api/shutdown') {
+    handleShutdown(res, state);
+    return true;
+  }
+  return handleApiPost(url.pathname, req, res, state.stores);
+}
+
+async function routeRequest(req: IncomingMessage, res: ServerResponse, state: ServerState): Promise<void> {
+  const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+  if (!authorize(req, url, res, state.session)) return;
+  if (req.method === 'GET' && routeGet(url, res, state)) return;
+  if (req.method === 'POST' && await routePost(url, req, res, state)) return;
   sendJson(res, HTTP_NOT_FOUND, { error: 'Not found' });
 }
 
-async function dispatchRequest(req: IncomingMessage, res: ServerResponse, stores: ServerStores): Promise<void> {
+async function dispatchRequest(req: IncomingMessage, res: ServerResponse, state: ServerState): Promise<void> {
   try {
-    await routeRequest(req, res, stores);
+    await routeRequest(req, res, state);
   } catch (err) {
-    sendJson(res, HTTP_BAD_REQUEST, { error: err instanceof Error ? err.message : 'Bad request' });
+    const message = err instanceof Error ? redactTaxIds(err.message) : 'Bad request';
+    sendJson(res, HTTP_BAD_REQUEST, { error: message });
+  }
+}
+
+function listenLoopback(server: Server, port: number): Promise<AddressInfo> {
+  return new Promise((resolveStart, rejectStart) => {
+    server.once('error', rejectStart);
+    server.listen(port, LOOPBACK_BIND, () => {
+      resolveStart(server.address() as AddressInfo);
+    });
+  });
+}
+
+/** Start the loopback-only (127.0.0.1) Sovereign Tax Research Web UI server. */
+export async function startTaxResearchServer(opts: TaxResearchServerOptions = {}): Promise<StartedServer> {
+  const ownsCorpus = opts.corpus === undefined;
+  const stores: UiStores = {
+    corpus: opts.corpus ?? new CorpusStore(opts.dataDir),
+    bookmarks: opts.bookmarks ?? new BookmarkStore(opts.dataDir),
+    positions: opts.positions ?? new PositionStore(opts.dataDir),
+    workspaceRoot: workspaceFrom(opts),
+  };
+  const session = createUiSession();
+  const state: ServerState = { stores, session, ownsCorpus, shutdown: null };
+  const server = createServer((req, res) => { void dispatchRequest(req, res, state); });
+  server.on('close', () => { closeOwnedCorpus(state); });
+  try {
+    const addr = await listenLoopback(server, assertUiPort(opts.port));
+    state.shutdown = () => { void closeServer(server); };
+    return {
+      server,
+      port: addr.port,
+      url: loopbackUrl(addr.port),
+      sessionToken: session.sessionToken,
+      csrfToken: session.csrfToken,
+      close: () => closeServer(server),
+    };
+  } catch (err) {
+    closeOwnedCorpus(state);
+    throw err;
   }
 }

@@ -14,7 +14,8 @@ Small and mid-sized CPA firms pay thousands of dollars per seat each year for le
 - **Deterministic Citation Verifier (`src/verifier/`)**: Parses citations from any draft memo or BYOK AI synthesis and verifies every citation verbatim against the local corpus for the target tax year. Hallucinated, stale, or missing citations **fail closed** (`verified: false`).
 - **Multi-Partner Ownership Chain, Per-Partner Playbooks & Staff Debate (`src/positions/`)**: Three-layer resolution (`firm_mandatory` > `client_override` > `partner_playbook`), automatic Partner-Transfer Conflict Detection, threaded staff counter-citations with `needsReview` flags, immutable `supersede` history (never overwrites), and stale-guidance alerts on open returns.
 - **Client-Pinned Research Bookmarks & Next-Year Carryforward (`src/bookmarks/`)**: Pin authorities directly to a client file with preparer notes, carry forward permanent positions with automatic SHA-256 law-change alerts, and export deterministic IRC §6694 audit-defense workpapers (Markdown + JSON + SHA-256).
-- **Flagship Loopback Web UI + Standalone CLI (`str`)**: Dark Obsidian default + Crisp Paper-Light toggle, 4-pointed Crown emblem, `Ctrl+K` quick jump, Replay Tutorial walkthrough, zero runtime dependencies, and zero telemetry.
+- **Shared `entity-profile.json` (`sovereign.entity-profile.v1`)**: Read/write the Sovereign Suite workspace profile with canonical aliases, additive unknown-field preservation, symlink/traversal/file-as-parent/vault-path refusal, atomic temp-file + rename persistence, last-4 EIN/TIN and state-account masking, and `clientId`-scoped bookmarks and tax positions.
+- **Hardened Loopback Web UI (`str ui`) + Standalone CLI (`str`)**: Binds strictly to `127.0.0.1`, ephemeral `--port 0` by default, per-session auth token, CSRF Origin/Host checks, `POST /api/shutdown`, Dark Obsidian default + Crisp Paper-Light toggle, 4-pointed Crown emblem, `Ctrl+K` quick jump, Replay Tutorial walkthrough, Entity Profile Setup, Tax Authority Search, Citation Verification, and Position Memo workflows. Zero runtime dependencies and zero telemetry.
 
 ## Quick Start
 
@@ -26,7 +27,7 @@ npx str search --query "26 U.S.C. 179"
 npx str verify-memo --text "Relying on IRC §179 and LA R.S. 47:32." --year 2026
 npx str build-pack --source uslm --file title26.xml --out title26-pack --year 2026
 npx str import-pack --file title26-pack
-npx str ui --port 4318
+npx str ui --port 0 --no-open
 npx str check-update --from 0.0.0 --to 0.1.0
 npx str whats-new
 ```
@@ -36,7 +37,7 @@ npx str whats-new
 - Zero runtime dependencies (`package.json` has no `dependencies`).
 - Zero background network calls; `str check-update` and `str whats-new` are strictly user-initiated and read local `CHANGELOG.md` only.
 - Offline >90-day build-age hint prints only on interactive TTY `stderr` (never in CI, pipes, or `--json`).
-- Loopback-only Web UI (`127.0.0.1`), atomic temp-file + `fsync` + rename persistence, symlink/traversal rejection, and invisible-Unicode sanitization.
+- Loopback-only Web UI (`127.0.0.1`) with per-session auth, CSRF protection, strict security headers, atomic temp-file + `fsync` + rename persistence, symlink/traversal/vault-path rejection, last-4 EIN/TIN masking, and invisible-Unicode sanitization.
 
 ## Known Limits
 

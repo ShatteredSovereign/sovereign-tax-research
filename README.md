@@ -52,7 +52,7 @@ npx str whats-new
 
 ## Part of Infinite Systems
 
-This repository is the MIT source for Sovereign Tax Research, a desktop-first tax research module with **BYOK AI**. You bring your own API key if you want model help. Citation search and verification still run from the local corpus.
+This repository is the public, source-available source for Sovereign Tax Research, a desktop-first tax research module with **BYOK AI**. You bring your own API key if you want model help. Citation search and verification still run from the local corpus.
 
 - [Desktop product page](https://infinitesystems.org/products/tax-research)
 - [Live interactive browser sandbox](https://infinitesystems.org/demo/tax-research) (no signup required)
@@ -62,4 +62,6 @@ This repository is the MIT source for Sovereign Tax Research, a desktop-first ta
 
 ## License
 
-MIT. Copyright (c) 2026 Tyler Tolbert / Infinite Systems LLC.
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).

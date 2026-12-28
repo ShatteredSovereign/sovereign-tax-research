@@ -18,6 +18,8 @@ Small and mid-sized CPA firms pay thousands of dollars per seat each year for le
 - **Hardened Loopback Web UI (`str ui`) + Standalone CLI (`str`)**: Binds strictly to `127.0.0.1`, ephemeral `--port 0` by default, per-session auth token, CSRF Origin/Host checks, `POST /api/shutdown`, Dark Obsidian default + Crisp Paper-Light toggle, 4-pointed Crown emblem, `Ctrl+K` quick jump, Replay Tutorial walkthrough, Entity Profile Setup, Tax Authority Search, Citation Verification, Position Memo workflows, and a local License & Updates panel. Zero runtime dependencies and zero telemetry.
 - **Offline SOV1 license activation**: `str license status|activate|deactivate` verifies Ed25519 keys against the embedded Infinite Systems LLC public key (override with `--public-key-file` or `SOVEREIGN_LICENSE_PUBLIC_KEY`). Activation stores only the verified `SOV1...` token and non-PII claims in `license-activation.json`.
 
+> **Source-Available for public code audit, math verification, and non-commercial evaluation.** This repository is part of Sovereign Suite, which is commercial software, not a free MIT npm package. For production or commercial use, get the official Sovereign Suite desktop installer and a license at https://infinitesystems.org.
+
 ## Quick Start
 
 ```bash
@@ -52,7 +54,7 @@ npx str whats-new
 
 ## Part of Infinite Systems
 
-This repository is the MIT source for Sovereign Tax Research, a desktop-first tax research module with **BYOK AI**. You bring your own API key if you want model help. Citation search and verification still run from the local corpus.
+This repository is the public, source-available source for Sovereign Tax Research, a desktop-first tax research module with **BYOK AI**. You bring your own API key if you want model help. Citation search and verification still run from the local corpus.
 
 - [Desktop product page](https://infinitesystems.org/products/tax-research)
 - [Live interactive browser sandbox](https://infinitesystems.org/demo/tax-research) (no signup required)
@@ -62,4 +64,6 @@ This repository is the MIT source for Sovereign Tax Research, a desktop-first ta
 
 ## License
 
-MIT. Copyright (c) 2026 Tyler Tolbert / Infinite Systems LLC.
+**Source-Available (Infinite Systems Commercial License)** — public and auditable for inspection and math verification; production/commercial use requires a Sovereign Suite license from https://infinitesystems.org.
+
+Copyright (c) 2026 Infinite Systems, LLC. See [LICENSE](LICENSE).

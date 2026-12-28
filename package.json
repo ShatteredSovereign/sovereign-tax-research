@@ -2,7 +2,8 @@
   "name": "sovereign-tax-research",
   "version": "0.2.0",
   "description": "Standalone local-first CPA primary-authority tax research engine with deterministic citation verification, client-pinned bookmarks, per-partner playbooks, and sovereign.module.v1 bolt-in for Grok Build and Sovereign Suite.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
   "author": "Tyler Tolbert",
   "type": "module",
   "repository": {

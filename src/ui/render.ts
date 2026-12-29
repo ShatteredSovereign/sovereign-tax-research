@@ -48,7 +48,7 @@ function renderTopbar(): string {
   return [
     '<header class="topbar"><div class="brand">',
     renderSovereignEmblemSvg(TOPBAR_EMBLEM_SIZE),
-    '<div><div>Sovereign Tax Research</div><div class="brand-sub">Offline Primary-Authority Corpus · Zero Telemetry</div></div></div>',
+    '<div><div>Sovereign Tax Research</div><div class="brand-sub">Tax authorities available offline · Your work stays on this computer</div></div></div>',
     '<div class="actions"><button id="cmd-open" type="button">Quick Jump <span class="kbd">Ctrl+K</span></button>',
     '<button id="replay-tutorial" type="button">Replay Tutorial</button>',
     '<button id="theme-toggle" type="button">Paper-Light</button>',
@@ -98,7 +98,7 @@ export function renderDashboardHtml(vm: DashboardViewModel): string {
     '<textarea id="memo-input" placeholder="Paste draft tax memo or BYOK AI synthesis..."></textarea>',
     '<div style="margin-top:8px;"><button id="verify-btn" class="btn-accent" type="button">Verify Citations</button></div>',
     '<div id="verify-out" style="margin-top:10px;"></div></section></div>',
-    `<div>${renderMemoForms()}<section class="card" id="bookmarks-panel"><h2>Client-Pinned Bookmarks</h2>${renderBookmarksList(vm.bookmarks)}</section>`,
+    `<div>${renderMemoForms(vm.profile ?? null)}<section class="card" id="bookmarks-panel"><h2>Client-Pinned Bookmarks</h2>${renderBookmarksList(vm.bookmarks)}</section>`,
     `<section class="card" id="playbooks-panel"><h2>Partner Playbooks &amp; Staff Discussion</h2>${renderPositionsList(vm.positions)}</section>`,
     `${renderLicensePanelHtml(licenseView(vm))}</div></main>`,
     MODALS_HTML,

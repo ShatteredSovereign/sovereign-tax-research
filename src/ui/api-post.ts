@@ -86,7 +86,18 @@ async function handleVerify(req: IncomingMessage, res: ServerResponse, stores: U
 }
 
 async function handleProfileSave(req: IncomingMessage, res: ServerResponse, stores: UiStores): Promise<void> {
-  const saved = saveEntityProfile(stores.workspaceRoot, profileInput(await readJson(req)));
+  const parsed = await readJson(req);
+  let input = profileInput(parsed);
+  if (parsed['preserveExistingClients'] === true && input.clients !== undefined) {
+    const existing = loadEntityProfile(stores.workspaceRoot)?.clients ?? [];
+    const clients = new Map(existing.map((client) => [client.clientId, client]));
+    for (const client of input.clients) {
+      const previous = clients.get(client.clientId);
+      clients.set(client.clientId, previous ? { ...previous, ...client, tin: client.tin || previous.tin } : client);
+    }
+    input = { ...input, clients: [...clients.values()] };
+  }
+  const saved = saveEntityProfile(stores.workspaceRoot, input);
   sendJson(res, HTTP_OK, { ok: true, profile: maskEntityProfile(saved) });
 }
 
@@ -115,6 +126,10 @@ function citationList(raw: unknown): string[] {
 
 async function handlePositionMemo(req: IncomingMessage, res: ServerResponse, stores: UiStores): Promise<void> {
   const parsed = await readJson(req);
+  if (asString(parsed['clientId']).trim().length === 0) {
+    sendJson(res, 400, { ok: false, error: 'Choose a client before saving this position memo.' });
+    return;
+  }
   const position = stores.positions.publishPosition({
     topicKey: asString(parsed['topicKey']) || 'research-memo',
     layer: 'client_override',

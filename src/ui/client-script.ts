@@ -69,7 +69,7 @@ const WORKFLOW_JS = `
     target.innerHTML = (data.results || []).map(function (r) {
       var a = r.authority;
       var binding = a.bindingLabel ? '<span class="pill">' + esc(a.bindingLabel) + '</span>' : '';
-      return '<div class="item"><div><span class="pill">' + esc(a.normalizedCitation) + '</span><span class="pill">TY ' + esc(a.taxYear) + '</span>' + binding + '<strong>' + esc(a.title) + '</strong></div><p>' + esc(a.body) + '</p><div class="mono">SHA-256: ' + esc(a.sha256.slice(0, 16)) + '... | Form Lines: ' + esc(a.formLines.join(', ') || 'none') + '</div></div>';
+      return '<div class="item"><div><span class="pill">' + esc(a.normalizedCitation) + '</span><span class="pill">TY ' + esc(a.taxYear) + '</span>' + binding + '<strong>' + esc(a.title) + '</strong></div><p>' + esc(a.body) + '</p>' + ((a.formLines || []).length ? '<div>Form lines: ' + esc(a.formLines.join(', ')) + '</div>' : '') + '</div>';
     }).join('') || '<div class="mono">No matching primary authorities.</div>';
   }
   var searchBtn = document.getElementById('search-btn');
@@ -84,7 +84,7 @@ const WORKFLOW_JS = `
   if (verifyBtn && memoInput && verifyOut) {
     verifyBtn.addEventListener('click', async function () {
       var data = await apiPost('/api/verify-memo', { memoText: memoInput.value, taxYear: 2026 });
-      var badge = data.verified ? '<span class="pill pill-ok">VERIFIED</span>' : '<span class="pill pill-warn">FAIL-CLOSED: ' + esc(data.reason) + '</span>';
+      var badge = data.verified ? '<span class="pill pill-ok">Verified</span>' : '<span class="pill pill-warn">Could not verify these citations. Review them and try again.' + '</span>';
       verifyOut.innerHTML = badge + (data.findings || []).map(function (f) {
         var cls = f.status === 'verified' ? 'pill-ok' : 'pill-warn';
         var note = f.label ? ' [' + esc(f.label) + ']' : '';
@@ -98,7 +98,24 @@ const WORKFLOW_JS = `
     var id = document.getElementById('profile-client-id');
     var name = document.getElementById('profile-client-name');
     var clients = [];
-    if (id && id.value && name && name.value) clients.push({ clientId: id.value, displayName: name.value, tin: '' });
+    var reference = id ? id.value.trim() : '';
+    var clientName = name ? name.value.trim() : '';
+    var profileStatus = document.getElementById('profile-status');
+    if (reference && !clientName) {
+      if (profileStatus) profileStatus.textContent = 'Enter the client’s name before saving.';
+      if (name) name.focus();
+      return;
+    }
+    if (clientName) {
+      if (!reference) {
+        var existingIds = Array.from(document.getElementById('client-switch').options).map(function (o) { return o.value; });
+        var baseId = clientName.normalize('NFKD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'client';
+        reference = baseId;
+        var suffix = 2;
+        while (existingIds.indexOf(reference) >= 0) reference = baseId + '-' + String(suffix++);
+      }
+      clients.push({ clientId: reference, displayName: clientName, tin: '' });
+    }
     var data = await apiPost('/api/entity-profile', {
       legalName: document.getElementById('profile-legal').value,
       ein: document.getElementById('profile-ein').value,
@@ -107,6 +124,7 @@ const WORKFLOW_JS = `
       accountingBasis: document.getElementById('profile-basis').value,
       state: document.getElementById('profile-state').value,
       clients: clients.length ? clients : undefined,
+      preserveExistingClients: true,
       activeClientId: clients.length ? clients[0].clientId : undefined
     });
     var st = document.getElementById('profile-status');
@@ -117,27 +135,80 @@ const WORKFLOW_JS = `
       location.reload();
       return;
     }
-    if (st) st.textContent = data.error || 'Save failed';
+    if (st) st.textContent = 'The profile could not be saved. Check the legal name, state, and client details, then try again.';
   });
   var switchBtn = document.getElementById('client-switch-btn');
   if (switchBtn) switchBtn.addEventListener('click', async function () {
     await apiPost('/api/client', { clientId: activeClient() });
     location.reload();
   });
-  var bmSave = document.getElementById('bm-save');
-  if (bmSave) bmSave.addEventListener('click', async function () {
-    var data = await apiPost('/api/bookmarks', { clientId: activeClient(), taxYear: 2026, citation: document.getElementById('bm-citation').value, preparerNote: document.getElementById('bm-note').value, createdBy: 'ui' });
+  var memoClient = document.getElementById('memo-client');
+  var mainClient = document.getElementById('client-switch');
+  function syncMemoClient(source, destination) {
+    if (source && destination) destination.value = source.value;
+    var enabled = !!(memoClient && memoClient.value);
+    ['bm-save', 'pos-save'].forEach(function (id) {
+      var button = document.getElementById(id);
+      if (button) button.disabled = !enabled;
+    });
+    var status = document.getElementById('memo-status');
+    if (status) status.textContent = '';
+  }
+  if (memoClient) memoClient.addEventListener('change', function () { syncMemoClient(memoClient, mainClient); });
+  if (mainClient) mainClient.addEventListener('change', function () { syncMemoClient(mainClient, memoClient); });
+  var memoAddClient = document.getElementById('memo-add-client');
+  if (memoAddClient) memoAddClient.addEventListener('click', function () {
+    var name = document.getElementById('profile-client-name');
+    var legal = document.getElementById('profile-legal');
+    var target = legal && !legal.value.trim() ? legal : name;
+    if (target) { target.scrollIntoView({ block: 'center' }); target.focus(); }
+  });
+
+  async function saveMemoItem(path, values, button) {
     var st = document.getElementById('memo-status');
-    if (data.ok) { location.reload(); return; }
-    if (st) st.textContent = data.error || 'Save failed';
+    var clientId = memoClient ? memoClient.value : activeClient();
+    if (!clientId) {
+      st.textContent = 'Choose or add a client before saving.';
+      return;
+    }
+    if (path === '/api/positions' && (!values.title.trim() || !values.stance.trim())) {
+      st.textContent = 'Enter a title and describe the tax position before saving.';
+      return;
+    }
+    if (path === '/api/bookmarks' && !values.citation.trim()) {
+      st.textContent = 'Enter a citation before saving the bookmark.';
+      return;
+    }
+    button.disabled = true;
+    st.textContent = 'Saving…';
+    try {
+      var data = await apiPost(path, Object.assign({ clientId: clientId, taxYear: 2026 }, values));
+      if (data && data.ok) { location.reload(); return; }
+      st.textContent = 'Could not save. Check the information you entered and try again.';
+    } catch (_err) {
+      st.textContent = 'Could not save. Reopen Tax Research and try again.';
+    } finally {
+      button.disabled = !(memoClient ? memoClient.value : activeClient());
+    }
+  }
+  syncMemoClient(mainClient, memoClient);
+  var bmSave = document.getElementById('bm-save');
+  if (bmSave) bmSave.addEventListener('click', function () {
+    saveMemoItem('/api/bookmarks', {
+      citation: document.getElementById('bm-citation').value,
+      preparerNote: document.getElementById('bm-note').value,
+      createdBy: 'ui'
+    }, bmSave);
   });
   var posSave = document.getElementById('pos-save');
-  if (posSave) posSave.addEventListener('click', async function () {
+  if (posSave) posSave.addEventListener('click', function () {
     var cite = document.getElementById('pos-cite').value;
-    var data = await apiPost('/api/positions', { clientId: activeClient(), taxYear: 2026, title: document.getElementById('pos-title').value, stance: document.getElementById('pos-stance').value, citations: cite ? [cite] : [], changedBy: 'ui' });
-    var st = document.getElementById('memo-status');
-    if (data.ok) { location.reload(); return; }
-    if (st) st.textContent = data.error || 'Save failed';
+    saveMemoItem('/api/positions', {
+      title: document.getElementById('pos-title').value,
+      stance: document.getElementById('pos-stance').value,
+      citations: cite ? [cite] : [],
+      changedBy: 'ui'
+    }, posSave);
   });
   var shut = document.getElementById('ui-shutdown');
   if (shut) shut.addEventListener('click', function () { apiPost('/api/shutdown', {}); });

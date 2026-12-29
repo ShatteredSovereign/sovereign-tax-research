@@ -117,10 +117,10 @@ describe('branch coverage for CLI, importer, validation, and UI rendering', () =
     const posStore = new PositionStore();
     assert.throws(() => posStore.publishPosition({
       topicKey: 't1', layer: 'partner_playbook', taxYear: 2026, title: 'T', stance: 'S', citations: [], changedBy: 'u',
-    }), /require partnerId/);
+    }), /Choose a partner before saving this playbook/);
     assert.throws(() => posStore.publishPosition({
       topicKey: 't1', layer: 'client_override', taxYear: 2026, title: 'T', stance: 'S', citations: [], changedBy: 'u',
-    }), /require clientId/);
+    }), /Choose a client before saving this position memo/);
     assert.throws(() => posStore.supersedePosition('missing', { stance: 'S', changedBy: 'u', reason: 'r' }), /not found/);
     assert.throws(() => posStore.addStaffReply('missing', { authorId: 'a', authorName: 'A', body: 'B' }), /not found/);
     assert.throws(() => posStore.linkOpenReturn({ returnId: 'r1', clientId: 'c1', taxYear: 2026, returnType: '1040', positionId: 'missing' }), /not found/);

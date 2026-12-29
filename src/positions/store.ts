@@ -59,11 +59,11 @@ function validateLayerScope(input: PublishPositionInput): { partnerId: string | 
   if (input.layer === 'firm_mandatory') return { partnerId: null, clientId: null };
   const partnerId = optSafeId(input.partnerId, 'partnerId');
   if (input.layer === 'partner_playbook') {
-    if (partnerId === null) fail('INVALID_INPUT', 'partner_playbook positions require partnerId');
+    if (partnerId === null) fail('INVALID_INPUT', 'Choose a partner before saving this playbook.');
     return { partnerId, clientId: null };
   }
   const clientId = optSafeId(input.clientId, 'clientId');
-  if (clientId === null) fail('INVALID_INPUT', 'client_override positions require clientId');
+  if (clientId === null) fail('INVALID_INPUT', 'Choose a client before saving this position memo.');
   return { partnerId, clientId };
 }
 

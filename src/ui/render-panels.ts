@@ -16,13 +16,7 @@ export {
 
 const MAX_READER_ITEMS = 8;
 const MAX_PANEL_ITEMS = 10;
-const SHA_PREVIEW_LEN = 16;
 const ENTITY_TYPES = ['smllc', 'llc_multi', 's_corp', 'c_corp', 'partnership', 'sole_prop', 'nonprofit', 'trust', 'individual'] as const;
-
-function option(value: string, selected: string): string {
-  const sel = value === selected ? ' selected' : '';
-  return `<option value="${escapeHtml(value)}"${sel}>${escapeHtml(value)}</option>`;
-}
 
 function field(id: string, placeholder: string, value: string): string {
   return `<input id="${id}" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}" />`;
@@ -31,12 +25,32 @@ function field(id: string, placeholder: string, value: string): string {
 function clientOptions(profile: MaskedEntityProfile | null): string {
   return (profile?.clients ?? []).map((c) => {
     const sel = c.clientId === profile?.activeClientId ? ' selected' : '';
-    return `<option value="${escapeHtml(c.clientId)}"${sel}>${escapeHtml(c.displayName)} (${escapeHtml(c.clientId)})</option>`;
+    return `<option value="${escapeHtml(c.clientId)}"${sel}>${escapeHtml(c.displayName)}</option>`;
   }).join('');
 }
 
+const READABLE_LABELS = new Map<string, string>([
+  ['smllc', 'Single-member LLC'], ['llc_multi', 'Multi-member LLC'], ['s_corp', 'S corporation'],
+  ['c_corp', 'C corporation'], ['partnership', 'Partnership'], ['sole_prop', 'Sole proprietorship'],
+  ['nonprofit', 'Nonprofit'], ['trust', 'Trust'], ['individual', 'Individual'],
+  ['cash', 'Cash'], ['accrual', 'Accrual'], ['hybrid', 'Hybrid'],
+  ['client_override', 'Client-specific'], ['firm_mandatory', 'Firm policy'], ['partner_playbook', 'Partner playbook'],
+  ['active', 'Active'], ['superseded', 'Superseded'], ['draft', 'Draft'], ['archived', 'Archived'],
+]);
+
+function readable(value: string): string {
+  const known = READABLE_LABELS.get(value);
+  if (known !== undefined) return known;
+  const text = value.replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function labeledOption(value: string, selected: string): string {
+  return '<option value="' + escapeHtml(value) + '"' + (value === selected ? ' selected' : '') + '>' + escapeHtml(readable(value)) + '</option>';
+}
+
 function typeOptions(selected: string): string {
-  return ENTITY_TYPES.map((value) => option(value, selected)).join('');
+  return ENTITY_TYPES.map((value) => labeledOption(value, selected)).join('');
 }
 
 function pick(profile: MaskedEntityProfile | null, key: keyof MaskedEntityProfile, fallback: string): string {
@@ -65,10 +79,10 @@ export function renderProfilePanel(profile: MaskedEntityProfile | null): string 
     '<section class="card" id="profile-panel"><h2>Entity Profile Setup</h2>',
     `<div class="mono">EIN ${escapeHtml(f.ein)} · TIN ${escapeHtml(f.tin)}</div>`,
     `<div class="row">${field('profile-legal', 'Legal name', f.legalName)}${field('profile-ein', 'EIN (leave blank to keep)', '')}</div>`,
-    `<div class="row"><select id="profile-type">${typeOptions(f.entityType)}</select>`,
-    `<select id="profile-basis">${option('cash', f.basis)}${option('accrual', f.basis)}${option('hybrid', f.basis)}</select></div>`,
-    `<div class="row">${field('profile-state', 'State', f.state)}${field('profile-client-id', 'New clientId', '')}${field('profile-client-name', 'Client display name', '')}</div>`,
-    `<div class="row"><select id="client-switch">${clientOptions(profile)}</select>`,
+    `<div class="row"><select id="profile-type" aria-label="Entity type">${typeOptions(f.entityType)}</select>`,
+    `<select id="profile-basis" aria-label="Accounting basis">${['cash', 'accrual', 'hybrid'].map((v) => labeledOption(v, f.basis)).join('')}</select></div>`,
+    `<div class="row">${field('profile-state', 'State', f.state)}${field('profile-client-id', 'Reference number (optional)', '')}${field('profile-client-name', 'Client display name', '')}</div>`,
+    `<div class="row"><select id="client-switch" aria-label="Current client">${profile?.clients.length ? clientOptions(profile) : '<option value="">No clients added yet</option>'}</select>`,
     '<button id="profile-save" class="btn-accent" type="button">Save Profile</button>',
     '<button id="client-switch-btn" type="button">Switch Client</button></div>',
     '<div id="profile-status" class="mono"></div></section>',
@@ -81,7 +95,7 @@ export function renderAuthoritiesList(items: readonly AuthorityRecord[]): string
     <div class="item">
       <div><span class="pill">${escapeHtml(a.normalizedCitation)}</span><span class="pill">TY ${a.taxYear}</span>${a.bindingLabel === null ? '' : `<span class="pill">${escapeHtml(a.bindingLabel)}</span>`}<strong>${escapeHtml(a.title)}</strong></div>
       <p>${escapeHtml(a.body)}</p>
-      <div class="mono">SHA-256: ${escapeHtml(a.sha256.slice(0, SHA_PREVIEW_LEN))}... | Form Lines: ${escapeHtml(a.formLines.join(', ') || 'none')}</div>
+      ${a.formLines.length > 0 ? '<div>Form lines: ' + escapeHtml(a.formLines.join(', ')) + '</div>' : ''}
     </div>
   `).join('');
 }
@@ -112,8 +126,8 @@ function positionHtml(p: TaxPosition): string {
   return `
     <div class="item">
       <div>
-        <span class="pill">${escapeHtml(p.layer)}</span>
-        <span class="pill">v${p.version} ${escapeHtml(p.status)}</span>
+        <span class="pill">${escapeHtml(readable(p.layer))}</span>
+        <span class="pill">v${p.version} ${escapeHtml(readable(p.status))}</span>
         ${p.needsReview ? '<span class="pill pill-warn">NEEDS REVIEW</span>' : ''}
         <strong>${escapeHtml(p.title)}</strong>
       </div>
@@ -130,14 +144,19 @@ export function renderPositionsList(items: readonly TaxPosition[]): string {
 }
 
 /** Render bookmark and position memo forms. */
-export function renderMemoForms(): string {
+export function renderMemoForms(profile: MaskedEntityProfile | null = null): string {
+  const hasClients = (profile?.clients ?? []).length > 0;
+  const disabled = hasClients ? '' : ' disabled';
   return [
     '<section class="card" id="memo-panel"><h2>Position Memo &amp; Bookmarks</h2>',
+    '<div class="row"><label for="memo-client">Client</label><select id="memo-client"' + disabled + '>' +
+      (hasClients ? clientOptions(profile) : '<option value="">Add a client first</option>') + '</select></div>',
+    hasClients ? '' : '<p class="hint">Add a client in Entity Profile Setup before saving a memo or bookmark. <button id="memo-add-client" type="button">Add a client</button></p>',
     '<div class="row"><input id="bm-citation" placeholder="Citation to pin" /><input id="bm-note" placeholder="Preparer note" /></div>',
-    '<div class="row"><button id="bm-save" class="btn-accent" type="button">Save Bookmark</button></div>',
+    '<div class="row"><button id="bm-save" class="btn-accent" type="button"' + disabled + '>Save Bookmark</button></div>',
     '<div class="row"><input id="pos-title" placeholder="Position title" /><input id="pos-cite" placeholder="Citations" /></div>',
-    '<textarea id="pos-stance" placeholder="Tax position memo stance..."></textarea>',
-    '<div style="margin-top:8px;"><button id="pos-save" class="btn-accent" type="button">Save Position Memo</button></div>',
-    '<div id="memo-status" class="mono"></div></section>',
+    '<textarea id="pos-stance" placeholder="Describe the tax position and your reasoning..."></textarea>',
+    '<div style="margin-top:8px;"><button id="pos-save" class="btn-accent" type="button" aria-describedby="memo-status"' + disabled + '>Save Position Memo</button></div>',
+    '<div id="memo-status" class="memo-status" role="status"></div></section>',
   ].join('');
 }

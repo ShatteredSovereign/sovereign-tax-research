@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { CorpusStore, SEED_AUTHORITIES, verifyMemoCitations } from '../src/index.ts';
+import { removeTempDir } from './temp-dir.ts';
 
 describe('core CPA practice citations in offline seed corpus', () => {
   it('verifies IRC 168(d)(3), Treas. Reg. 1.168(d)-1, IRC 168(k)(7), Notice 2008-1, IRC 1372, and IRC 6041(a)', () => {
@@ -24,7 +25,7 @@ describe('core CPA practice citations in offline seed corpus', () => {
         assert.equal(f.status, 'verified', `Expected verified for ${f.raw}, got ${f.status}: ${f.message ?? ''}`);
       }
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      removeTempDir(dir);
     }
   });
 });

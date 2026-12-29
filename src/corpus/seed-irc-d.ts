@@ -64,7 +64,7 @@ export const SEED_IRC_D: readonly SeedTemplate[] = [
     crossLinks: ['IRC §6041A', 'IRC §6050W'], formLines: ['1099-NEC:L1', '1099-MISC:L1'],
   }),
   ircSeed({
-    slug: 'irc-6041a', section: '6041A', from: '1982-01-01', title: 'Returns regarding payments of remuneration for services and direct sales',
+    slug: 'irc-6041-a', section: '6041A', from: '1982-01-01', title: 'Returns regarding payments of remuneration for services and direct sales',
     paragraphs: [
       'Section 6041A requires information returns for remuneration paid for services in the course of a trade or business, and for certain direct sales of consumer products, when statutory thresholds are met.',
       `${informationReturnThresholdSentence()} CPA REVIEW ITEM.`,
@@ -78,5 +78,41 @@ export const SEED_IRC_D: readonly SeedTemplate[] = [
       `${informationReturnThresholdSentence()} CPA REVIEW ITEM.`,
     ],
     crossLinks: ['IRC §6041', 'IRC §6041A'], formLines: ['1099-K:L1A'],
+  }),
+  ircSeed({
+    slug: 'irc-168d3', section: '168(d)(3)', from: '1987-01-01',
+    title: 'Special rule where substantial property placed in service during last 3 months of taxable year',
+    paragraphs: [
+      'Section 168(d)(3) requires the mid-quarter convention for depreciable personal property placed in service during the taxable year if aggregate depreciable bases placed in service in the last three months exceed 40 percent of the total for the year.',
+      'Real property and same-year acquisitions and dispositions are excluded from the 40-percent denominator.',
+    ],
+    crossLinks: ['IRC §168', 'Treas. Reg. §1.168(d)-1'], formLines: ['4562:L19'],
+  }),
+  ircSeed({
+    slug: 'irc-168k7', section: '168(k)(7)', from: '2017-09-28',
+    title: 'Election out of additional first-year depreciation',
+    paragraphs: [
+      'Section 168(k)(7) permits a taxpayer to elect out of additional first-year (bonus) depreciation for any class of property for any taxable year.',
+      'The election is made on a timely filed return (including extensions) and is revocable only with IRS consent.',
+    ],
+    crossLinks: ['IRC §168', 'IRC §179'], formLines: ['4562:L14'],
+  }),
+  ircSeed({
+    slug: 'irc-1372', section: '1372', from: '1983-01-01',
+    title: 'Partnership rules to apply for fringe benefit purposes (S corporations)',
+    paragraphs: [
+      'Section 1372(a) treats an S corporation as a partnership and any more-than-2-percent shareholder as a partner for purposes of employee fringe benefits.',
+      'A 2-percent shareholder owns (directly or under section 318 attribution) more than 2 percent of stock or voting power on any day of the tax year.',
+    ],
+    crossLinks: ['Notice 2008-1', 'IRC §162'], formLines: ['1120S:L7', 'W2:BOX1', 'W2:BOX14'],
+  }),
+  ircSeed({
+    slug: 'irc-6041a', section: '6041(a)', from: '1954-08-16',
+    title: 'Information at source — payments of $600 or more in a trade or business',
+    paragraphs: [
+      'Section 6041(a) requires persons engaged in a trade or business making payments of rent, salaries, wages, premiums, or other determinable gains or income of $600 or more to file information returns (Forms 1099-MISC / 1099-NEC).',
+      'Confirm applicable statutory threshold updates and corporate-payee exceptions for the research year.',
+    ],
+    crossLinks: ['IRC §162'], formLines: ['1099-MISC:L1', '1099-NEC:L1'],
   }),
 ];

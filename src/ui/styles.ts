@@ -15,7 +15,7 @@ function renderThemeVars(): string {
 const LAYOUT_CSS = [
   '* { box-sizing: border-box; }',
   'body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg-canvas); color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.5; }',
-  '.topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--bg-nav); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }',
+  '.topbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--bg-nav); border-bottom: 1px solid var(--border); position: relative; z-index: 20; }',
   '.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: 0.01em; }',
   '.brand-sub { color: var(--ink-muted); font-size: 12px; font-weight: 400; }',
   '.actions { display: flex; align-items: center; gap: 8px; }',

@@ -9,8 +9,8 @@ import { removeTempDir } from './temp-dir.ts';
 describe('core CPA practice citations in offline seed corpus', () => {
   it('verifies IRC 168(d)(3), Treas. Reg. 1.168(d)-1, IRC 168(k)(7), Notice 2008-1, IRC 1372, and IRC 6041(a)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'str-core-cites-'));
+    const store = new CorpusStore(dir);
     try {
-      const store = new CorpusStore(dir);
       for (const rec of SEED_AUTHORITIES) store.upsert(rec);
       const memo = [
         'Under IRC 168(d)(3) and Treas. Reg. 1.168(d)-1, mid-quarter convention applies.',
@@ -25,6 +25,7 @@ describe('core CPA practice citations in offline seed corpus', () => {
         assert.equal(f.status, 'verified', `Expected verified for ${f.raw}, got ${f.status}: ${f.message ?? ''}`);
       }
     } finally {
+      store.close();
       removeTempDir(dir);
     }
   });

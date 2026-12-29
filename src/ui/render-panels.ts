@@ -77,7 +77,7 @@ export function renderProfilePanel(profile: MaskedEntityProfile | null): string 
   const f = profileFields(profile);
   return [
     '<section class="card" id="profile-panel"><h2>Entity Profile Setup</h2>',
-    `<div class="mono">EIN ${escapeHtml(f.ein)} · TIN ${escapeHtml(f.tin)}</div>`,
+    `<div class="profile-tax-identifiers">EIN: ${escapeHtml(f.ein === 'not set' ? 'Not provided' : f.ein)} · TIN: ${escapeHtml(f.tin === 'not set' ? 'Not provided' : f.tin)}</div>`,
     `<div class="row">${field('profile-legal', 'Legal name', f.legalName)}${field('profile-ein', 'EIN (leave blank to keep)', '')}</div>`,
     `<div class="row"><select id="profile-type" aria-label="Entity type">${typeOptions(f.entityType)}</select>`,
     `<select id="profile-basis" aria-label="Accounting basis">${['cash', 'accrual', 'hybrid'].map((v) => labeledOption(v, f.basis)).join('')}</select></div>`,
@@ -85,7 +85,7 @@ export function renderProfilePanel(profile: MaskedEntityProfile | null): string 
     `<div class="row"><select id="client-switch" aria-label="Current client">${profile?.clients.length ? clientOptions(profile) : '<option value="">No clients added yet</option>'}</select>`,
     '<button id="profile-save" class="btn-accent" type="button">Save Profile</button>',
     '<button id="client-switch-btn" type="button">Switch Client</button></div>',
-    '<div id="profile-status" class="mono"></div></section>',
+    '<div id="profile-status"></div></section>',
   ].join('');
 }
 

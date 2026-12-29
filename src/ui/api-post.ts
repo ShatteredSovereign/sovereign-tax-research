@@ -19,6 +19,7 @@ import type { UiStores } from './api-get.ts';
 
 const DEFAULT_TAX_YEAR = 2026;
 const HTTP_OK = 200;
+const HTTP_BAD_REQUEST = 400;
 
 type PostHandler = (req: IncomingMessage, res: ServerResponse, stores: UiStores) => Promise<void>;
 
@@ -85,8 +86,27 @@ async function handleVerify(req: IncomingMessage, res: ServerResponse, stores: U
   sendJson(res, HTTP_OK, verifyMemoCitations(asString(parsed['memoText']), stores.corpus, asYear(parsed['taxYear'])));
 }
 
+function mergeProfileClient(clients: Map<string, ProfileClient>, client: ProfileClient): void {
+  const previous = clients.get(client.clientId);
+  if (!previous) {
+    clients.set(client.clientId, client);
+    return;
+  }
+  clients.set(client.clientId, { ...previous, ...client, tin: client.tin || previous.tin });
+}
+
+function withExistingClients(parsed: Record<string, unknown>, input: EntityProfileWriteInput, stores: UiStores): EntityProfileWriteInput {
+  if (parsed['preserveExistingClients'] !== true || input.clients === undefined) return input;
+  const existing = loadEntityProfile(stores.workspaceRoot)?.clients ?? [];
+  const clients = new Map(existing.map((client) => [client.clientId, client]));
+  for (const client of input.clients) mergeProfileClient(clients, client);
+  return { ...input, clients: [...clients.values()] };
+}
+
 async function handleProfileSave(req: IncomingMessage, res: ServerResponse, stores: UiStores): Promise<void> {
-  const saved = saveEntityProfile(stores.workspaceRoot, profileInput(await readJson(req)));
+  const parsed = await readJson(req);
+  const input = withExistingClients(parsed, profileInput(parsed), stores);
+  const saved = saveEntityProfile(stores.workspaceRoot, input);
   sendJson(res, HTTP_OK, { ok: true, profile: maskEntityProfile(saved) });
 }
 
@@ -115,6 +135,10 @@ function citationList(raw: unknown): string[] {
 
 async function handlePositionMemo(req: IncomingMessage, res: ServerResponse, stores: UiStores): Promise<void> {
   const parsed = await readJson(req);
+  if (asString(parsed['clientId']).trim().length === 0) {
+    sendJson(res, HTTP_BAD_REQUEST, { ok: false, error: 'Choose a client before saving this position memo.' });
+    return;
+  }
   const position = stores.positions.publishPosition({
     topicKey: asString(parsed['topicKey']) || 'research-memo',
     layer: 'client_override',

@@ -153,4 +153,13 @@ export const SEED_REGS: readonly SeedTemplate[] = [
     ],
     crossLinks: ['IRC §6662', 'IRC §6694'], formLines: ['8275:L1'],
   }),
+  regSeed({
+    slug: 'reg-1-168d-1', citation: 'Treas. Reg. §1.168(d)-1', from: '1992-10-29',
+    title: 'Applicable conventions — half-year and mid-quarter conventions',
+    paragraphs: [
+      'Treas. Reg. §1.168(d)-1 prescribes rules for applying the half-year and mid-quarter conventions under section 168(d), including the 40-percent fourth-quarter test and section 179 basis adjustments.',
+      'Property expensed under section 179 is excluded from the mid-quarter test to the extent of the elected section 179 deduction.',
+    ],
+    crossLinks: ['IRC §168(d)(3)', 'IRC §168', 'IRC §179'], formLines: ['4562:L19'],
+  }),
 ];

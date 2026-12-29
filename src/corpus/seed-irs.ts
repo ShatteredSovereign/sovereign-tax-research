@@ -128,4 +128,14 @@ export const SEED_IRS: readonly SeedTemplate[] = [
     ]),
     crossLinks: ['Circular 230 §10.22', 'Circular 230 §10.34'], formLines: ['1040:PREPARER'],
   },
+  {
+    slug: 'notice-2008-1', kind: 'irs_notice', citation: 'Notice 2008-1', jurisdiction: 'US',
+    effectiveFrom: '2008-01-01', effectiveTo: null,
+    title: 'Special rules for health insurance costs of 2-percent shareholder-employees of S corporations',
+    body: seedBody([
+      'Notice 2008-1 provides that accident and health insurance premiums paid or reimbursed by an S corporation for a more-than-2-percent shareholder-employee are deductible by the S corporation and reportable in Form W-2 Box 1, while exempt from FICA and FUTA under a plan for employees generally.',
+      'To claim the section 162(l) above-the-line deduction, the plan must be established under the S corporation business and reported on the shareholder-employee Form W-2.',
+    ]),
+    crossLinks: ['IRC §1372', 'IRC §162'], formLines: ['1120S:L7', 'W2:BOX1', 'W2:BOX14', '1040-SCH1:L17'],
+  },
 ];
